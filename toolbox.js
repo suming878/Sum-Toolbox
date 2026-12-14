@@ -1,9 +1,9 @@
-// 酒馆助手 - Sum工具箱 v11.9（完整备份保记忆 / 防误刷新弹窗拦截 / 完整保留v11.8全部功能）
+// 酒馆助手 - Sum工具箱 v12.0（安全深度瘦身保记忆 / 完整备份 / 防误刷新弹窗拦截 / 完整保留v11.9全部功能）
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_toolbox_v119) return;
-  win.__st_sum_toolbox_v119 = true;
+  if (win.__st_sum_toolbox_v120) return;
+  win.__st_sum_toolbox_v120 = true;
 
   const K = {
     DRAFT: 'st_toolbox_draft_v1',
@@ -893,8 +893,8 @@
 
   // ========== 8. 样式 + 4种高颜值悬浮球 ==========
   function ensureStyles() {
-    if (doc.getElementById('st_sum_tb_style_v119')) return;
-    const s = doc.createElement('style'); s.id = 'st_sum_tb_style_v119';
+    if (doc.getElementById('st_sum_tb_style_v120')) return;
+    const s = doc.createElement('style'); s.id = 'st_sum_tb_style_v120';
     s.textContent = `
       #st_sum_sym_bar{display:flex;align-items:center;gap:6px;padding:4px 8px 6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
       #st_sum_sym_bar::-webkit-scrollbar{display:none}
@@ -1356,8 +1356,8 @@
             </div>
 
             <div>
-              <div class="sum-sec-head"><span>内存与瘦身</span><span id="kr_dom_badge">当前渲染 ${domCnt} 楼</span></div>
-              <div class="sum-card"><div class="sum-row"><button id="kr_deep_clean" class="sum-btn" style="flex:1;">深度清理内存</button><button id="kr_clean_swipes" class="sum-btn sum-btn-soft" style="flex:1;">清理历史废稿</button></div></div>
+              <div class="sum-sec-head"><span>内存与瘦身（保记忆）</span><span id="kr_dom_badge">当前渲染 ${domCnt} 楼</span></div>
+              <div class="sum-card"><div class="sum-row"><button id="kr_deep_clean" class="sum-btn" style="flex:1;">深度清理内存</button><button id="kr_clean_swipes" class="sum-btn sum-btn-soft" style="flex:1;">安全深度瘦身</button></div></div>
             </div>
           </div>
 
@@ -1851,18 +1851,64 @@
       doc.getElementById('kr_dom_badge').textContent = `当前渲染 ${doc.querySelectorAll('#chat .mes').length} 楼`;
       toast(`已卸载 ${rm} 楼缓存`);
     };
+
+    // 安全深度瘦身（先只读扫描，确认后再清理废稿残留与旧思维链，绝对保记忆）
     doc.getElementById('kr_clean_swipes').onclick = async () => {
-      const cx = getCtx(); if (!cx?.chat) return; let rm = 0;
-      for (let i = 0; i < Math.max(0, cx.chat.length - 1); i++) {
-        const m = cx.chat[i]; if (Array.isArray(m.swipes) && m.swipes.length > 1) { rm += m.swipes.length - 1; m.swipes = [m.mes]; m.swipe_id = 0; }
+      const cx = getCtx(); if (!cx?.chat?.length) return;
+      const keepRecent = 20;
+      const endIdx = Math.max(0, cx.chat.length - keepRecent);
+      let swipeBytes = 0, thinkBytes = 0, swipeCnt = 0, thinkCnt = 0;
+
+      for (let i = 0; i < endIdx; i++) {
+        const m = cx.chat[i]; if (!m) continue;
+        if (Array.isArray(m.swipes) && m.swipes.length > 1) {
+          swipeCnt += m.swipes.length - 1;
+          swipeBytes += JSON.stringify(m.swipes).length - (m.mes || '').length;
+        }
+        if (Array.isArray(m.swipe_info) && m.swipe_info.length > 1) {
+          swipeBytes += JSON.stringify(m.swipe_info).length;
+        }
+        if (m.mes && /<think>[\s\S]*?<\/think>/i.test(m.mes)) {
+          const matched = m.mes.match(/<think>[\s\S]*?<\/think>/gi) || [];
+          matched.forEach(t => { thinkBytes += t.length; thinkCnt++; });
+        }
       }
-      if (!rm) return toast('没有废稿', 'info'); await cx.saveChat(); toast(`已清理 ${rm} 条废稿`);
+
+      const mb = ((swipeBytes + thinkBytes) / 1048576).toFixed(1);
+      if (swipeCnt === 0 && thinkCnt === 0 && swipeBytes < 10240) {
+        return toast('没有可清理的废稿残留或旧思维链', 'info');
+      }
+
+      const ok = win.confirm(
+        `【安全深度瘦身扫描结果】\n` +
+        `• 废稿及残留元数据：约 ${(swipeBytes / 1048576).toFixed(1)} MB\n` +
+        `• 旧楼层思维链 (${thinkCnt}段)：约 ${(thinkBytes / 1048576).toFixed(1)} MB\n` +
+        `• 预计可释放：约 ${mb} MB\n\n` +
+        `※ 仅清理最新 ${keepRecent} 楼之前的废稿残留与思维链，绝对不碰正文与任何记忆总结。确定清理吗？`
+      );
+      if (!ok) return;
+
+      for (let i = 0; i < endIdx; i++) {
+        const m = cx.chat[i]; if (!m) continue;
+        const sid = m.swipe_id || 0;
+        if (Array.isArray(m.swipes) && m.swipes.length > 1) {
+          m.swipes = [m.mes]; m.swipe_id = 0;
+        }
+        if (Array.isArray(m.swipe_info) && m.swipe_info.length > 1) {
+          m.swipe_info = m.swipe_info[sid] ? [m.swipe_info[sid]] : [];
+        }
+        if (m.mes && /<think>[\s\S]*?<\/think>/i.test(m.mes)) {
+          m.mes = m.mes.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        }
+      }
+      await cx.saveChat();
+      toast(`安全瘦身完成，释放约 ${mb} MB（记忆完好）`);
     };
 
     // === 5. 备份 + 配置导入导出 ===
     doc.getElementById('kr_cfg_export').onclick = async () => {
       const payload = {
-        ver: '11.9', date: todayStr(),
+        ver: '12.0', date: todayStr(),
         apiSites: await kvGet(K.API_SITES, []),
         cssThemes: await kvGet(K.CSS_THEMES, []),
         maskWords: lsGet(K.MASK_WORDS) || '',
