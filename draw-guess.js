@@ -1,12 +1,12 @@
 // ==========================================================================
-// 🎨✏️ 【Sum工具箱独立App：draw-guess.js v3.0（韩系极简大圆角全屏画室 / 自定义题 / 气泡聊天）】
+// 🎨✏️ 【Sum工具箱独立App：draw-guess.js v3.5（毛玻璃背景 + 主页同款28px大圆角卡片）】
 // 📌 用法：直接覆盖你仓库里的 draw-guess.js，更新扩展并刷新即可
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_app_drawguess_v3) return;
-  win.__st_sum_app_drawguess_v3 = true;
+  if (win.__st_sum_app_drawguess_v35) return;
+  win.__st_sum_app_drawguess_v35 = true;
 
   const WORDS = [
     '猫咪', '苹果', '太阳', '眼镜', '蛋糕', '火箭', '雨伞', '幽灵', '吉他', '汉堡',
@@ -27,14 +27,14 @@
   const ICO = {
     back: svg('<path d="m15 18-6-6 6-6"/>', 18),
     dice: svg('<rect width="16" height="16" x="4" y="4" rx="3"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/>', 14),
-    trash: svg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>', 14),
+    trash: svg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>', 13),
     swap: svg('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>', 13),
-    send: svg('<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>', 15),
+    send: svg('<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>', 14),
     palette: `<svg class="sfr-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`
   };
 
   let dgPeer = null, dgConn = null, dgRoom = '';
-  let myRole = 'drawer'; // 'drawer' | 'guesser'
+  let myRole = 'drawer';
   let curWord = '';
   let myScore = 0, peerScore = 0;
   let brushCol = '#18181B', brushSize = 4;
@@ -42,104 +42,110 @@
   let chatLogs = [];
 
   function ensureStyles() {
-    if (doc.getElementById('st_sum_dg_css_v3')) return;
+    if (doc.getElementById('st_sum_dg_css_v35')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_dg_css_v3';
+    st.id = 'st_sum_dg_css_v35';
     st.textContent = `
-      #st_sum_dg_full{
-        position:fixed;inset:0;z-index:100005;background:#F4F5F7;color:#111827;
-        display:flex;flex-direction:column;gap:10px;
-        padding:max(14px,env(safe-area-inset-top,14px)) 14px max(14px,env(safe-area-inset-bottom,14px));
+      /* 底层毛玻璃模糊遮罩 */
+      #st_sum_dg_overlay{
+        position:fixed;inset:0;z-index:100005;
+        background:rgba(17,24,39,.26);
+        backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+        display:flex;align-items:center;justify-content:center;padding:14px;
         font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
-        overscroll-behavior:none;
       }
-      #st_sum_dg_full *{box-sizing:border-box}
+      #st_sum_dg_overlay *{box-sizing:border-box}
 
-      /* 顶部极简导航栏 */
+      /* 与 Sum工具箱主页同尺寸 + 28px 大圆角卡片 */
+      #st_sum_dg_card{
+        width:100%;max-width:394px;height:78vh;max-height:665px;
+        background:#F4F5F7;color:#111827;border-radius:28px;
+        border:1px solid rgba(255,255,255,.85);
+        box-shadow:0 24px 60px rgba(17,24,39,.18);
+        padding:13px;display:flex;flex-direction:column;gap:9px;
+        overflow:hidden;overscroll-behavior:none;
+      }
+
       .sdg-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
       .sdg-icon-btn{
-        width:36px;height:36px;border-radius:50%;background:#FFF;color:#111827;
+        width:34px;height:34px;border-radius:50%;background:#FFF;color:#111827;
         border:1px solid #ECEEF2;display:flex;align-items:center;justify-content:center;
         cursor:pointer;flex:none;transition:transform .12s;
       }
       .sdg-icon-btn:active{transform:scale(.92)}
       .sdg-room-pill{
-        flex:1;max-width:210px;height:36px;border-radius:999px;background:#FFF;
-        border:1px solid #ECEEF2;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:6px;
-        font-size:12px;font-weight:600;color:#111827;cursor:pointer;overflow:hidden;
+        flex:1;height:34px;border-radius:999px;background:#FFF;
+        border:1px solid #ECEEF2;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;
+        font-size:11.5px;font-weight:600;color:#111827;cursor:pointer;overflow:hidden;
       }
       .sdg-dot-live{width:7px;height:7px;border-radius:50%;flex:none}
       .sdg-score-pill{
-        height:36px;border-radius:999px;background:#FFF;border:1px solid #ECEEF2;
-        padding:0 12px;display:flex;align-items:center;font-size:12px;font-weight:700;color:#111827;flex:none;
+        height:34px;border-radius:999px;background:#FFF;border:1px solid #ECEEF2;
+        padding:0 11px;display:flex;align-items:center;font-size:11.5px;font-weight:700;color:#111827;flex:none;
       }
 
-      /* 可折叠房间/出题圆角卡片 */
       .sdg-drawer-card{
-        background:#FFF;border:1px solid #ECEEF2;border-radius:20px;padding:11px 12px;
-        display:flex;flex-direction:column;gap:8px;flex:none;
+        background:#FFF;border:1px solid #ECEEF2;border-radius:20px;padding:10px 11px;
+        display:flex;flex-direction:column;gap:7px;flex:none;
       }
-      .sdg-row{display:flex;align-items:center;gap:7px;width:100%}
+      .sdg-row{display:flex;align-items:center;gap:6px;width:100%}
       .sdg-inp{
         background:#F4F5F7;border:1px solid transparent;border-radius:999px;
-        padding:8px 13px;font-size:12px;color:#111827;outline:none;min-width:0;
+        padding:7px 12px;font-size:12px;color:#111827;outline:none;min-width:0;
       }
       .sdg-inp:focus{background:#FFF;border-color:#D1D5DB}
       .sdg-btn{
-        height:33px;border-radius:999px;background:#F4F5F7;color:#111827;border:none;
-        padding:0 13px;font-size:11.5px;font-weight:600;cursor:pointer;
+        height:31px;border-radius:999px;background:#F4F5F7;color:#111827;border:none;
+        padding:0 11px;font-size:11.5px;font-weight:600;cursor:pointer;
         display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;flex:none;
       }
       .sdg-btn.dark{background:#18181B;color:#FFF}
       .sdg-btn:active{opacity:.75}
 
-      /* 大圆角纯净画板 */
       .sdg-board-wrap{
-        flex:1;min-height:170px;background:#FFF;border:1px solid #E8EBF0;border-radius:24px;
+        flex:1;min-height:150px;background:#FFF;border:1px solid #E8EBF0;border-radius:22px;
         overflow:hidden;position:relative;display:flex;flex-direction:column;
       }
       .sdg-word-float{
-        position:absolute;top:10px;left:12px;z-index:5;
+        position:absolute;top:9px;left:10px;z-index:5;
         background:rgba(244,245,247,.92);backdrop-filter:blur(8px);
-        border:1px solid #ECEEF2;border-radius:999px;padding:4px 12px;
-        font-size:11.5px;font-weight:600;color:#111827;pointer-events:none;
+        border:1px solid #ECEEF2;border-radius:999px;padding:3px 11px;
+        font-size:11px;font-weight:600;color:#111827;pointer-events:none;
       }
       .sdg-cvs{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 
-      /* 底部极简画笔浮岛 */
       .sdg-palette-bar{
         background:#FFF;border:1px solid #ECEEF2;border-radius:999px;
-        padding:7px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;
+        padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none;
       }
-      .sdg-colors{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none}
+      .sdg-colors{display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none}
       .sdg-colors::-webkit-scrollbar{display:none}
       .sdg-c-dot{
-        width:22px;height:22px;border-radius:50%;border:1.5px solid #E5E7EB;
+        width:20px;height:20px;border-radius:50%;border:1.5px solid #E5E7EB;
         cursor:pointer;flex:none;transition:transform .14s;
       }
       .sdg-c-dot.active{border:2.5px solid #18181B;transform:scale(1.14)}
 
-      /* 房内气泡聊天圆角卡片 */
       .sdg-chat-card{
-        height:172px;background:#FFF;border:1px solid #ECEEF2;border-radius:22px;
-        padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex:none;
+        height:146px;background:#FFF;border:1px solid #ECEEF2;border-radius:22px;
+        padding:9px 11px;display:flex;flex-direction:column;gap:7px;flex:none;
       }
-      .sdg-chat-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+      .sdg-chat-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-right:2px}
       .sdg-chat-list::-webkit-scrollbar{display:none}
       .sdg-bub-row{display:flex;flex-direction:column;align-items:flex-start}
       .sdg-bub-row.me{align-items:flex-end}
       .sdg-bub{
-        max-width:82%;padding:6px 12px;border-radius:16px;font-size:12px;line-height:1.45;
+        max-width:84%;padding:5px 11px;border-radius:15px;font-size:11.5px;line-height:1.4;
         background:#F4F5F7;color:#111827;word-break:break-word;
       }
       .sdg-bub-row.me .sdg-bub{background:#18181B;color:#FFF}
-      .sdg-sys{text-align:center;font-size:10.5px;color:#9CA3AF;padding:2px 0}
+      .sdg-sys{text-align:center;font-size:10px;color:#9CA3AF;padding:1px 0}
       .sdg-bingo{
-        text-align:center;font-size:11.5px;font-weight:600;color:#059669;
-        background:#ECFDF5;border-radius:999px;padding:4px 12px;margin:2px auto;
+        text-align:center;font-size:11px;font-weight:600;color:#059669;
+        background:#ECFDF5;border-radius:999px;padding:3px 11px;margin:2px auto;
       }
       .sdg-send-circle{
-        width:34px;height:34px;border-radius:50%;background:#18181B;color:#FFF;border:none;
+        width:32px;height:32px;border-radius:50%;background:#18181B;color:#FFF;border:none;
         display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;
       }
       .sdg-send-circle:active{opacity:.75}
@@ -217,7 +223,7 @@
 
     const online = !!(dgConn && dgConn.open);
     stDot.style.background = online ? '#10B981' : (dgRoom ? '#F59E0B' : '#D1D5DB');
-    stTxt.textContent = online ? `房号 ${dgRoom} · 已连线` : (dgRoom ? `房号 ${dgRoom} · 等待中` : '点击设置房间 ▾');
+    stTxt.textContent = online ? `房号 ${dgRoom} · 已连线` : (dgRoom ? `房号 ${dgRoom} · 等待中` : '设置房间 ▾');
     scEl.textContent = `${myScore} : ${peerScore}`;
     if (panel) panel.style.display = showRoomPanel ? 'flex' : 'none';
 
@@ -283,7 +289,7 @@
     if (!win.Peer) return toast('联机组件未就绪，请稍后再试', 'warning');
     leaveRoom(true);
     dgRoom = clean;
-    const roomId = `sum-dg3-room-${clean}`;
+    const roomId = `sum-dg35-room-${clean}`;
     syncUI();
 
     const host = new win.Peer(roomId);
@@ -316,57 +322,59 @@
     if (!silent) syncUI();
   }
 
-  function openFullscreenDG() {
+  function openDGModal() {
     ensureStyles();
-    doc.getElementById('st_sum_dg_full')?.remove();
+    doc.getElementById('st_sum_dg_overlay')?.remove();
 
     const ov = doc.createElement('div');
-    ov.id = 'st_sum_dg_full';
+    ov.id = 'st_sum_dg_overlay';
     ov.innerHTML = `
-      <div class="sdg-nav">
-        <button id="sdg_exit" class="sdg-icon-btn" title="退出">${ICO.back}</button>
-        <div id="sdg_toggle_panel" class="sdg-room-pill">
-          <span id="sdg_st_dot" class="sdg-dot-live" style="background:#D1D5DB;"></span>
-          <span id="sdg_room_st" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">点击设置房间 ▾</span>
+      <div id="st_sum_dg_card">
+        <div class="sdg-nav">
+          <button id="sdg_exit" class="sdg-icon-btn" title="返回">${ICO.back}</button>
+          <div id="sdg_toggle_panel" class="sdg-room-pill">
+            <span id="sdg_st_dot" class="sdg-dot-live" style="background:#D1D5DB;"></span>
+            <span id="sdg_room_st" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">设置房间 ▾</span>
+          </div>
+          <div id="sdg_score" class="sdg-score-pill">0 : 0</div>
         </div>
-        <div id="sdg_score" class="sdg-score-pill">0 : 0</div>
-      </div>
 
-      <div id="sdg_setup_card" class="sdg-drawer-card">
-        <div class="sdg-row">
-          <input id="sdg_room_inp" class="sdg-inp" style="width:76px;flex:none;text-align:center;font-weight:600;" value="${dgRoom || '6688'}" placeholder="房号">
-          <button id="sdg_join" class="sdg-btn dark" style="flex:1;">创建 / 加入房间</button>
-          <button id="sdg_swap" class="sdg-btn">${ICO.swap}<span>换人</span></button>
+        <div id="sdg_setup_card" class="sdg-drawer-card">
+          <div class="sdg-row">
+            <input id="sdg_room_inp" class="sdg-inp" style="width:68px;flex:none;text-align:center;font-weight:600;" value="${dgRoom || '6688'}" placeholder="房号">
+            <button id="sdg_join" class="sdg-btn dark" style="flex:1;">创建 / 加入</button>
+            <button id="sdg_swap" class="sdg-btn">${ICO.swap}<span>换人</span></button>
+          </div>
+          <div id="sdg_word_row" class="sdg-row">
+            <input id="sdg_custom_word" class="sdg-inp" placeholder="输入自定义题目..." style="flex:1;">
+            <button id="sdg_set_word" class="sdg-btn dark">出题</button>
+            <button id="sdg_roll" class="sdg-btn" title="随机抽题">${ICO.dice}</button>
+          </div>
         </div>
-        <div id="sdg_word_row" class="sdg-row">
-          <input id="sdg_custom_word" class="sdg-inp" placeholder="输入自定义题目..." style="flex:1;">
-          <button id="sdg_set_word" class="sdg-btn dark">出题</button>
-          <button id="sdg_roll" class="sdg-btn" title="随机抽题">${ICO.dice}</button>
-        </div>
-      </div>
 
-      <div class="sdg-board-wrap">
-        <div id="sdg_word_float" class="sdg-word-float">画手 · 请出题</div>
-        <canvas id="sdg_canvas" class="sdg-cvs" width="800" height="600"></canvas>
-      </div>
-
-      <div id="sdg_palette_bar" class="sdg-palette-bar">
-        <div class="sdg-colors">
-          ${['#18181B', '#6B7280', '#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#FFFFFF'].map((c, i) =>
-            `<div class="sdg-c-dot ${i === 0 ? 'active' : ''}" data-c="${c}" style="background:${c};" title="${c === '#FFFFFF' ? '橡皮' : ''}"></div>`
-          ).join('')}
+        <div class="sdg-board-wrap">
+          <div id="sdg_word_float" class="sdg-word-float">画手 · 请出题</div>
+          <canvas id="sdg_canvas" class="sdg-cvs" width="720" height="540"></canvas>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex:none;">
-          <input id="sdg_size" type="range" min="2" max="18" value="${brushSize}" style="width:62px;accent-color:#18181B;">
-          <button id="sdg_clear" class="sdg-btn" style="height:28px;padding:0 10px;" title="清屏">${ICO.trash}</button>
-        </div>
-      </div>
 
-      <div class="sdg-chat-card">
-        <div id="sdg_chat_list" class="sdg-chat-list"></div>
-        <div class="sdg-row">
-          <input id="sdg_chat_inp" class="sdg-inp" placeholder="聊天或直接发送猜的答案..." style="flex:1;">
-          <button id="sdg_chat_send" class="sdg-send-circle">${ICO.send}</button>
+        <div id="sdg_palette_bar" class="sdg-palette-bar">
+          <div class="sdg-colors">
+            ${['#18181B', '#6B7280', '#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#FFFFFF'].map((c, i) =>
+              `<div class="sdg-c-dot ${i === 0 ? 'active' : ''}" data-c="${c}" style="background:${c};" title="${c === '#FFFFFF' ? '橡皮' : ''}"></div>`
+            ).join('')}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex:none;">
+            <input id="sdg_size" type="range" min="2" max="18" value="${brushSize}" style="width:52px;accent-color:#18181B;">
+            <button id="sdg_clear" class="sdg-btn" style="height:26px;padding:0 9px;" title="清屏">${ICO.trash}</button>
+          </div>
+        </div>
+
+        <div class="sdg-chat-card">
+          <div id="sdg_chat_list" class="sdg-chat-list"></div>
+          <div class="sdg-row">
+            <input id="sdg_chat_inp" class="sdg-inp" placeholder="聊天或直接发送猜的答案..." style="flex:1;">
+            <button id="sdg_chat_send" class="sdg-send-circle">${ICO.send}</button>
+          </div>
         </div>
       </div>
     `;
@@ -459,7 +467,7 @@
     item.id = 'sfr_open_app_drawguess';
     item.className = 'sfr-app-item';
     item.innerHTML = `<div class="sfr-app-icon">${ICO.palette}</div><div class="sfr-app-lbl">你画我猜</div>`;
-    item.onclick = () => openFullscreenDG();
+    item.onclick = () => openDGModal();
     const slot = doc.getElementById('sfr_app_slot_1');
     if (slot && slot.parentElement === grid) grid.insertBefore(item, slot);
     else grid.appendChild(item);
