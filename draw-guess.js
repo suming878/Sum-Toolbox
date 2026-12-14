@@ -1,12 +1,12 @@
 // ==========================================================================
-// 🎨✏️ 【Sum工具箱独立App：draw-guess.js v2.0（全屏联机你画我猜 / 自定义题目 / 房内实时聊天）】
+// 🎨✏️ 【Sum工具箱独立App：draw-guess.js v3.0（韩系极简大圆角全屏画室 / 自定义题 / 气泡聊天）】
 // 📌 用法：直接覆盖你仓库里的 draw-guess.js，更新扩展并刷新即可
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_app_drawguess_v2) return;
-  win.__st_sum_app_drawguess_v2 = true;
+  if (win.__st_sum_app_drawguess_v3) return;
+  win.__st_sum_app_drawguess_v3 = true;
 
   const WORDS = [
     '猫咪', '苹果', '太阳', '眼镜', '蛋糕', '火箭', '雨伞', '幽灵', '吉他', '汉堡',
@@ -23,41 +23,126 @@
     catch (e) { return '我'; }
   };
 
+  const svg = (p, s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;">${p}</svg>`;
+  const ICO = {
+    back: svg('<path d="m15 18-6-6 6-6"/>', 18),
+    dice: svg('<rect width="16" height="16" x="4" y="4" rx="3"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/>', 14),
+    trash: svg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>', 14),
+    swap: svg('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>', 13),
+    send: svg('<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>', 15),
+    palette: `<svg class="sfr-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`
+  };
+
   let dgPeer = null, dgConn = null, dgRoom = '';
   let myRole = 'drawer'; // 'drawer' | 'guesser'
   let curWord = '';
   let myScore = 0, peerScore = 0;
   let brushCol = '#18181B', brushSize = 4;
+  let showRoomPanel = true;
   let chatLogs = [];
 
-  const PALETTE_ICON = `<svg class="sfr-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`;
-
   function ensureStyles() {
-    if (doc.getElementById('st_sum_dg_css_v2')) return;
+    if (doc.getElementById('st_sum_dg_css_v3')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_dg_css_v2';
+    st.id = 'st_sum_dg_css_v3';
     st.textContent = `
-      #st_sum_dg_full{position:fixed;inset:0;z-index:100005;background:#F7F8FA;color:#111827;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;overscroll-behavior:none}
+      #st_sum_dg_full{
+        position:fixed;inset:0;z-index:100005;background:#F4F5F7;color:#111827;
+        display:flex;flex-direction:column;gap:10px;
+        padding:max(14px,env(safe-area-inset-top,14px)) 14px max(14px,env(safe-area-inset-bottom,14px));
+        font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
+        overscroll-behavior:none;
+      }
       #st_sum_dg_full *{box-sizing:border-box}
-      .sdg-head{background:#FFF;border-bottom:1px solid #ECEEF2;padding:max(10px,env(safe-area-inset-top,10px)) 12px 10px;display:flex;flex-direction:column;gap:8px;flex:none}
+
+      /* 顶部极简导航栏 */
+      .sdg-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+      .sdg-icon-btn{
+        width:36px;height:36px;border-radius:50%;background:#FFF;color:#111827;
+        border:1px solid #ECEEF2;display:flex;align-items:center;justify-content:center;
+        cursor:pointer;flex:none;transition:transform .12s;
+      }
+      .sdg-icon-btn:active{transform:scale(.92)}
+      .sdg-room-pill{
+        flex:1;max-width:210px;height:36px;border-radius:999px;background:#FFF;
+        border:1px solid #ECEEF2;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:6px;
+        font-size:12px;font-weight:600;color:#111827;cursor:pointer;overflow:hidden;
+      }
+      .sdg-dot-live{width:7px;height:7px;border-radius:50%;flex:none}
+      .sdg-score-pill{
+        height:36px;border-radius:999px;background:#FFF;border:1px solid #ECEEF2;
+        padding:0 12px;display:flex;align-items:center;font-size:12px;font-weight:700;color:#111827;flex:none;
+      }
+
+      /* 可折叠房间/出题圆角卡片 */
+      .sdg-drawer-card{
+        background:#FFF;border:1px solid #ECEEF2;border-radius:20px;padding:11px 12px;
+        display:flex;flex-direction:column;gap:8px;flex:none;
+      }
       .sdg-row{display:flex;align-items:center;gap:7px;width:100%}
-      .sdg-pill{background:#F3F4F6;color:#111827;border:none;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;flex:none}
-      .sdg-pill.dark{background:#18181B;color:#FFF}
-      .sdg-pill:active{opacity:.75}
-      .sdg-inp{background:#F3F4F6;border:1px solid transparent;border-radius:10px;padding:7px 10px;font-size:12.5px;color:#111827;outline:none;min-width:0}
+      .sdg-inp{
+        background:#F4F5F7;border:1px solid transparent;border-radius:999px;
+        padding:8px 13px;font-size:12px;color:#111827;outline:none;min-width:0;
+      }
       .sdg-inp:focus{background:#FFF;border-color:#D1D5DB}
-      .sdg-stage{flex:1;min-height:180px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
-      .sdg-cvs-wrap{flex:1;background:#FFF;border:1px solid #E5E7EB;border-radius:16px;overflow:hidden;position:relative}
+      .sdg-btn{
+        height:33px;border-radius:999px;background:#F4F5F7;color:#111827;border:none;
+        padding:0 13px;font-size:11.5px;font-weight:600;cursor:pointer;
+        display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;flex:none;
+      }
+      .sdg-btn.dark{background:#18181B;color:#FFF}
+      .sdg-btn:active{opacity:.75}
+
+      /* 大圆角纯净画板 */
+      .sdg-board-wrap{
+        flex:1;min-height:170px;background:#FFF;border:1px solid #E8EBF0;border-radius:24px;
+        overflow:hidden;position:relative;display:flex;flex-direction:column;
+      }
+      .sdg-word-float{
+        position:absolute;top:10px;left:12px;z-index:5;
+        background:rgba(244,245,247,.92);backdrop-filter:blur(8px);
+        border:1px solid #ECEEF2;border-radius:999px;padding:4px 12px;
+        font-size:11.5px;font-weight:600;color:#111827;pointer-events:none;
+      }
       .sdg-cvs{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
-      .sdg-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#FFF;border:1px solid #ECEEF2;border-radius:14px;padding:7px 12px;flex:none}
-      .sdg-dot{width:20px;height:20px;border-radius:50%;border:1.5px solid #E5E7EB;cursor:pointer;flex:none}
-      .sdg-dot.active{border:2.5px solid #18181B;transform:scale(1.14)}
-      .sdg-chat-area{height:165px;background:#FFF;border-top:1px solid #ECEEF2;padding:8px 12px max(10px,env(safe-area-inset-bottom,10px));display:flex;flex-direction:column;gap:7px;flex:none}
-      .sdg-chat-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:5px;font-size:12px}
-      .sdg-msg{line-height:1.45;word-break:break-word;color:#374151}
-      .sdg-msg.sys{color:#9CA3AF;font-size:11px;text-align:center}
-      .sdg-msg.bingo{color:#059669;font-weight:600;text-align:center;background:#ECFDF5;padding:4px 8px;border-radius:8px}
-      .sdg-msg b{color:#111827;margin-right:4px}
+
+      /* 底部极简画笔浮岛 */
+      .sdg-palette-bar{
+        background:#FFF;border:1px solid #ECEEF2;border-radius:999px;
+        padding:7px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;
+      }
+      .sdg-colors{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none}
+      .sdg-colors::-webkit-scrollbar{display:none}
+      .sdg-c-dot{
+        width:22px;height:22px;border-radius:50%;border:1.5px solid #E5E7EB;
+        cursor:pointer;flex:none;transition:transform .14s;
+      }
+      .sdg-c-dot.active{border:2.5px solid #18181B;transform:scale(1.14)}
+
+      /* 房内气泡聊天圆角卡片 */
+      .sdg-chat-card{
+        height:172px;background:#FFF;border:1px solid #ECEEF2;border-radius:22px;
+        padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex:none;
+      }
+      .sdg-chat-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+      .sdg-chat-list::-webkit-scrollbar{display:none}
+      .sdg-bub-row{display:flex;flex-direction:column;align-items:flex-start}
+      .sdg-bub-row.me{align-items:flex-end}
+      .sdg-bub{
+        max-width:82%;padding:6px 12px;border-radius:16px;font-size:12px;line-height:1.45;
+        background:#F4F5F7;color:#111827;word-break:break-word;
+      }
+      .sdg-bub-row.me .sdg-bub{background:#18181B;color:#FFF}
+      .sdg-sys{text-align:center;font-size:10.5px;color:#9CA3AF;padding:2px 0}
+      .sdg-bingo{
+        text-align:center;font-size:11.5px;font-weight:600;color:#059669;
+        background:#ECFDF5;border-radius:999px;padding:4px 12px;margin:2px auto;
+      }
+      .sdg-send-circle{
+        width:34px;height:34px;border-radius:50%;background:#18181B;color:#FFF;border:none;
+        display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;
+      }
+      .sdg-send-circle:active{opacity:.75}
     `;
     doc.head.appendChild(st);
   }
@@ -73,19 +158,24 @@
     if (!box) return;
     box.innerHTML = '';
     chatLogs.forEach(m => {
-      const d = doc.createElement('div');
-      d.className = 'sdg-msg' + (m.role === 'sys' ? ' sys' : (m.role === 'bingo' ? ' bingo' : ''));
-      if (m.role === 'sys' || m.role === 'bingo') d.textContent = m.text;
-      else {
-        const b = doc.createElement('b'); b.textContent = `${m.name}:`;
-        d.appendChild(b); d.appendChild(doc.createTextNode(m.text));
+      if (m.role === 'sys' || m.role === 'bingo') {
+        const d = doc.createElement('div');
+        d.className = m.role === 'bingo' ? 'sdg-bingo' : 'sdg-sys';
+        d.textContent = m.text;
+        box.appendChild(d);
+      } else {
+        const row = doc.createElement('div');
+        row.className = 'sdg-bub-row' + (m.role === 'me' ? ' me' : '');
+        const bub = doc.createElement('div');
+        bub.className = 'sdg-bub';
+        bub.textContent = m.role === 'me' ? m.text : `${m.name}: ${m.text}`;
+        row.appendChild(bub);
+        box.appendChild(row);
       }
-      box.appendChild(d);
     });
     box.scrollTop = box.scrollHeight;
   }
 
-  // 使用 0~1 归一化坐标绘制，保证手机和电脑端画面比例完全一致
   function drawNormLine(nx1, ny1, nx2, ny2, col, sz) {
     const cvs = doc.getElementById('sdg_canvas');
     if (!cvs) return;
@@ -115,39 +205,41 @@
   }
 
   function syncUI() {
-    const stEl = doc.getElementById('sdg_room_st');
+    const stDot = doc.getElementById('sdg_st_dot');
+    const stTxt = doc.getElementById('sdg_room_st');
     const scEl = doc.getElementById('sdg_score');
-    const drawerBar = doc.getElementById('sdg_drawer_bar');
-    const guesserBar = doc.getElementById('sdg_guesser_bar');
-    const toolsBar = doc.getElementById('sdg_tools');
+    const wordFloat = doc.getElementById('sdg_word_float');
+    const wordRow = doc.getElementById('sdg_word_row');
+    const paletteBar = doc.getElementById('sdg_palette_bar');
     const chatInp = doc.getElementById('sdg_chat_inp');
-    const curWordEl = doc.getElementById('sdg_cur_word');
-    const hintEl = doc.getElementById('sdg_guesser_hint');
-    if (!stEl) return;
+    const panel = doc.getElementById('sdg_setup_card');
+    if (!stTxt) return;
 
-    stEl.textContent = (dgConn && dgConn.open) ? `已连线 · 房号 ${dgRoom}` : (dgRoom ? `等待好友进房 ${dgRoom}...` : '未进房（可单机涂鸦）');
-    scEl.textContent = `我 ${myScore} : ${peerScore} 友`;
+    const online = !!(dgConn && dgConn.open);
+    stDot.style.background = online ? '#10B981' : (dgRoom ? '#F59E0B' : '#D1D5DB');
+    stTxt.textContent = online ? `房号 ${dgRoom} · 已连线` : (dgRoom ? `房号 ${dgRoom} · 等待中` : '点击设置房间 ▾');
+    scEl.textContent = `${myScore} : ${peerScore}`;
+    if (panel) panel.style.display = showRoomPanel ? 'flex' : 'none';
 
     if (myRole === 'drawer') {
-      drawerBar.style.display = 'flex';
-      guesserBar.style.display = 'none';
-      toolsBar.style.display = 'flex';
-      curWordEl.textContent = curWord || '未出题';
-      if (chatInp) chatInp.placeholder = '和好友聊天或给点小提示...';
+      wordFloat.textContent = curWord ? `题目：${curWord}` : '画手 · 请出题';
+      if (wordRow) wordRow.style.display = 'flex';
+      if (paletteBar) paletteBar.style.display = 'flex';
+      if (chatInp) chatInp.placeholder = '和好友聊天或给点提示...';
     } else {
-      drawerBar.style.display = 'none';
-      guesserBar.style.display = 'flex';
-      toolsBar.style.display = 'none';
-      hintEl.textContent = curWord ? `猜词中：共 ${curWord.length} 个字` : '等待画手出题中...';
-      if (chatInp) chatInp.placeholder = '输入聊天内容，或直接发送你猜的词...';
+      wordFloat.textContent = curWord ? `猜词中 · ${curWord.length} 个字` : '猜词方 · 等对方出题';
+      if (wordRow) wordRow.style.display = 'none';
+      if (paletteBar) paletteBar.style.display = 'none';
+      if (chatInp) chatInp.placeholder = '聊天或直接发送猜的答案...';
     }
   }
 
   function bindConn(conn) {
     dgConn = conn;
     conn.on('open', () => {
+      showRoomPanel = false;
       toast(`已连接房间 ${dgRoom}`);
-      pushChat('sys', '', '—— 好友已进入房间，开始画画聊天吧 ——');
+      pushChat('sys', '', '好友已进入房间，开始画画吧');
       syncUI();
     });
     conn.on('data', (d) => {
@@ -158,27 +250,27 @@
         curWord = d.word;
         myRole = 'guesser';
         clearCanvasLocal();
-        pushChat('sys', '', `对方已出题（共 ${curWord.length} 个字），看画猜猜看！`);
+        pushChat('sys', '', `对方已出题（${curWord.length}个字），请猜词`);
         syncUI();
       } else if (d.type === 'chat') {
         pushChat('peer', d.name || '好友', d.text);
         if (myRole === 'drawer' && curWord && d.text.trim() === curWord) {
           peerScore++;
           sendDG({ type: 'bingo', word: curWord });
-          pushChat('bingo', '', `🎉 好友猜中了答案【${curWord}】！`);
+          pushChat('bingo', '', `🎉 好友猜中了【${curWord}】`);
           toast(`好友猜中了「${curWord}」！`);
           syncUI();
         }
       } else if (d.type === 'bingo') {
         myScore++;
-        pushChat('bingo', '', `🎉 恭喜你猜中啦！答案就是【${d.word}】+1分`);
+        pushChat('bingo', '', `🎉 猜中啦！答案是【${d.word}】+1分`);
         toast(`猜中了「${d.word}」！+1分`);
         syncUI();
       } else if (d.type === 'swap') {
         myRole = d.nextRole;
         curWord = '';
         clearCanvasLocal();
-        pushChat('sys', '', myRole === 'drawer' ? '轮到你当画手啦！可以自定义题目或随机抽题' : '轮到对方当画手了，准备猜词');
+        pushChat('sys', '', myRole === 'drawer' ? '轮到你当画手啦' : '轮到对方当画手了');
         syncUI();
       }
     });
@@ -191,14 +283,14 @@
     if (!win.Peer) return toast('联机组件未就绪，请稍后再试', 'warning');
     leaveRoom(true);
     dgRoom = clean;
-    const roomId = `sum-dg2-room-${clean}`;
+    const roomId = `sum-dg3-room-${clean}`;
     syncUI();
 
     const host = new win.Peer(roomId);
     dgPeer = host;
     host.on('open', () => {
       myRole = 'drawer';
-      pushChat('sys', '', `已创建房间【${clean}】，你是画手，等好友输入同房号进入`);
+      pushChat('sys', '', `已创建房间 ${clean}，等待好友加入`);
       syncUI();
     });
     host.on('connection', (conn) => bindConn(conn));
@@ -210,7 +302,7 @@
         guest.on('open', () => {
           myRole = 'guesser';
           bindConn(guest.connect(roomId, { reliable: true }));
-          pushChat('sys', '', `已加入房间【${clean}】，你是猜词方`);
+          pushChat('sys', '', `已加入房间 ${clean}`);
           syncUI();
         });
       }
@@ -221,77 +313,71 @@
     if (dgConn) { try { dgConn.close(); } catch (e) {} dgConn = null; }
     if (dgPeer) { try { dgPeer.destroy(); } catch (e) {} dgPeer = null; }
     dgRoom = ''; curWord = ''; myRole = 'drawer';
-    if (!silent) { toast('已退出房间', 'info'); syncUI(); }
+    if (!silent) syncUI();
   }
 
   function openFullscreenDG() {
     ensureStyles();
-    const old = doc.getElementById('st_sum_dg_full');
-    if (old) old.remove();
+    doc.getElementById('st_sum_dg_full')?.remove();
 
     const ov = doc.createElement('div');
     ov.id = 'st_sum_dg_full';
     ov.innerHTML = `
-      <div class="sdg-head">
-        <div class="sdg-row" style="justify-content:space-between;">
-          <button id="sdg_exit" class="sdg-pill">← 退出</button>
-          <span id="sdg_room_st" style="font-size:11.5px;color:#6B7280;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">未进房</span>
-          <span id="sdg_score" style="font-size:12px;font-weight:700;color:#111827;flex:none;">我 0 : 0 友</span>
+      <div class="sdg-nav">
+        <button id="sdg_exit" class="sdg-icon-btn" title="退出">${ICO.back}</button>
+        <div id="sdg_toggle_panel" class="sdg-room-pill">
+          <span id="sdg_st_dot" class="sdg-dot-live" style="background:#D1D5DB;"></span>
+          <span id="sdg_room_st" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">点击设置房间 ▾</span>
         </div>
+        <div id="sdg_score" class="sdg-score-pill">0 : 0</div>
+      </div>
 
+      <div id="sdg_setup_card" class="sdg-drawer-card">
         <div class="sdg-row">
-          <input id="sdg_room_inp" class="sdg-inp" style="width:74px;flex:none;text-align:center;font-weight:600;" value="${dgRoom || '6688'}" placeholder="房号">
-          <button id="sdg_join" class="sdg-pill dark" style="flex:1;">创建 / 加入房间</button>
-          <button id="sdg_swap" class="sdg-pill">换人画</button>
+          <input id="sdg_room_inp" class="sdg-inp" style="width:76px;flex:none;text-align:center;font-weight:600;" value="${dgRoom || '6688'}" placeholder="房号">
+          <button id="sdg_join" class="sdg-btn dark" style="flex:1;">创建 / 加入房间</button>
+          <button id="sdg_swap" class="sdg-btn">${ICO.swap}<span>换人</span></button>
         </div>
-
-        <!-- 画手出题栏（支持自定义题目 + 随机抽题） -->
-        <div id="sdg_drawer_bar" class="sdg-row">
-          <span style="font-size:11.5px;color:#6B7280;flex:none;">当前:<b id="sdg_cur_word" style="color:#111827;margin-left:3px;">未出题</b></span>
+        <div id="sdg_word_row" class="sdg-row">
           <input id="sdg_custom_word" class="sdg-inp" placeholder="输入自定义题目..." style="flex:1;">
-          <button id="sdg_set_word" class="sdg-pill dark">出题</button>
-          <button id="sdg_roll" class="sdg-pill">随机</button>
-        </div>
-
-        <!-- 猜词方提示栏 -->
-        <div id="sdg_guesser_bar" class="sdg-row" style="display:none;justify-content:center;background:#F3F4F6;border-radius:10px;padding:7px;">
-          <span id="sdg_guesser_hint" style="font-size:12.5px;font-weight:600;color:#111827;">等待画手出题中...</span>
+          <button id="sdg_set_word" class="sdg-btn dark">出题</button>
+          <button id="sdg_roll" class="sdg-btn" title="随机抽题">${ICO.dice}</button>
         </div>
       </div>
 
-      <div class="sdg-stage">
-        <div class="sdg-cvs-wrap">
-          <canvas id="sdg_canvas" class="sdg-cvs" width="800" height="600"></canvas>
+      <div class="sdg-board-wrap">
+        <div id="sdg_word_float" class="sdg-word-float">画手 · 请出题</div>
+        <canvas id="sdg_canvas" class="sdg-cvs" width="800" height="600"></canvas>
+      </div>
+
+      <div id="sdg_palette_bar" class="sdg-palette-bar">
+        <div class="sdg-colors">
+          ${['#18181B', '#6B7280', '#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#FFFFFF'].map((c, i) =>
+            `<div class="sdg-c-dot ${i === 0 ? 'active' : ''}" data-c="${c}" style="background:${c};" title="${c === '#FFFFFF' ? '橡皮' : ''}"></div>`
+          ).join('')}
         </div>
-        <div id="sdg_tools" class="sdg-tools">
-          <div style="display:flex;gap:6px;align-items:center;">
-            ${['#18181B', '#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#FFFFFF'].map((c, i) =>
-              `<div class="sdg-dot ${i === 0 ? 'active' : ''}" data-c="${c}" style="background:${c};" title="${c === '#FFFFFF' ? '橡皮' : ''}"></div>`
-            ).join('')}
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <input id="sdg_size" type="range" min="2" max="20" value="${brushSize}" style="width:68px;accent-color:#18181B;">
-            <button id="sdg_clear" class="sdg-pill" style="padding:4px 10px;">清屏</button>
-          </div>
+        <div style="display:flex;align-items:center;gap:8px;flex:none;">
+          <input id="sdg_size" type="range" min="2" max="18" value="${brushSize}" style="width:62px;accent-color:#18181B;">
+          <button id="sdg_clear" class="sdg-btn" style="height:28px;padding:0 10px;" title="清屏">${ICO.trash}</button>
         </div>
       </div>
 
-      <!-- 房间内实时聊天与猜词区 -->
-      <div class="sdg-chat-area">
+      <div class="sdg-chat-card">
         <div id="sdg_chat_list" class="sdg-chat-list"></div>
         <div class="sdg-row">
-          <input id="sdg_chat_inp" class="sdg-inp" placeholder="输入聊天内容或猜词..." style="flex:1;border-radius:99px;padding:8px 14px;">
-          <button id="sdg_chat_send" class="sdg-pill dark" style="padding:8px 16px;">发送</button>
+          <input id="sdg_chat_inp" class="sdg-inp" placeholder="聊天或直接发送猜的答案..." style="flex:1;">
+          <button id="sdg_chat_send" class="sdg-send-circle">${ICO.send}</button>
         </div>
       </div>
     `;
     doc.body.appendChild(ov);
     clearCanvasLocal();
-    if (!chatLogs.length) pushChat('sys', '', '双方输入相同房号进房，支持自定义题目与实时聊天');
+    if (!chatLogs.length) pushChat('sys', '', '点顶部胶囊可随时展开/收起房间与出题栏');
     else renderChatList();
     syncUI();
 
     doc.getElementById('sdg_exit').onclick = () => ov.remove();
+    doc.getElementById('sdg_toggle_panel').onclick = () => { showRoomPanel = !showRoomPanel; syncUI(); };
     doc.getElementById('sdg_join').onclick = () => joinRoom(doc.getElementById('sdg_room_inp').value);
 
     const applyWord = (w) => {
@@ -301,29 +387,20 @@
       curWord = clean;
       clearCanvasLocal();
       sendDG({ type: 'word', word: curWord });
-      pushChat('sys', '', `你出了新题目：【${curWord}】（仅自己可见）`);
+      pushChat('sys', '', `已出题：【${curWord}】`);
+      showRoomPanel = false;
       syncUI();
     };
-    doc.getElementById('sdg_set_word').onclick = () => {
-      const inp = doc.getElementById('sdg_custom_word');
-      applyWord(inp.value);
-      inp.value = '';
-    };
-    doc.getElementById('sdg_roll').onclick = () => {
-      applyWord(WORDS[Math.floor(Math.random() * WORDS.length)]);
-    };
-    doc.getElementById('sdg_clear').onclick = () => {
-      if (myRole !== 'drawer') return;
-      clearCanvasLocal();
-      sendDG({ type: 'clear' });
-    };
+    doc.getElementById('sdg_set_word').onclick = () => { const i = doc.getElementById('sdg_custom_word'); applyWord(i.value); i.value = ''; };
+    doc.getElementById('sdg_roll').onclick = () => applyWord(WORDS[Math.floor(Math.random() * WORDS.length)]);
+    doc.getElementById('sdg_clear').onclick = () => { if (myRole === 'drawer') { clearCanvasLocal(); sendDG({ type: 'clear' }); } };
     doc.getElementById('sdg_swap').onclick = () => {
       if (!dgConn || !dgConn.open) return toast('请先和好友联机进房', 'info');
       myRole = myRole === 'drawer' ? 'guesser' : 'drawer';
       curWord = '';
       clearCanvasLocal();
       sendDG({ type: 'swap', nextRole: myRole === 'drawer' ? 'guesser' : 'drawer' });
-      pushChat('sys', '', myRole === 'drawer' ? '已切换：现在由你来画！' : '已切换：现在由对方来画');
+      pushChat('sys', '', myRole === 'drawer' ? '现在由你来画' : '现在由对方来画');
       syncUI();
     };
 
@@ -339,15 +416,14 @@
     doc.getElementById('sdg_chat_send').onclick = sendChat;
     doc.getElementById('sdg_chat_inp').onkeydown = (e) => { if (e.key === 'Enter') sendChat(); };
 
-    ov.querySelectorAll('.sdg-dot').forEach(dot => {
+    ov.querySelectorAll('.sdg-c-dot').forEach(dot => {
       dot.onclick = () => {
         brushCol = dot.dataset.c;
-        ov.querySelectorAll('.sdg-dot').forEach(x => x.classList.toggle('active', x === dot));
+        ov.querySelectorAll('.sdg-c-dot').forEach(x => x.classList.toggle('active', x === dot));
       };
     });
     doc.getElementById('sdg_size').oninput = (e) => { brushSize = Number(e.target.value) || 4; };
 
-    // 画布触控
     const cvs = doc.getElementById('sdg_canvas');
     let drawing = false, lx = 0, ly = 0;
     const getNorm = (e) => {
@@ -376,14 +452,13 @@
     cvs.addEventListener('touchstart', down, { passive: false }); cvs.addEventListener('touchmove', move, { passive: false }); win.addEventListener('touchend', up);
   }
 
-  // 自动挂载到「好友 -> App抽屉」
   win.setInterval(() => {
     const grid = doc.querySelector('#st_sum_modal .sfr-app-grid');
     if (!grid || doc.getElementById('sfr_open_app_drawguess')) return;
     const item = doc.createElement('div');
     item.id = 'sfr_open_app_drawguess';
     item.className = 'sfr-app-item';
-    item.innerHTML = `<div class="sfr-app-icon">${PALETTE_ICON}</div><div class="sfr-app-lbl">你画我猜</div>`;
+    item.innerHTML = `<div class="sfr-app-icon">${ICO.palette}</div><div class="sfr-app-lbl">你画我猜</div>`;
     item.onclick = () => openFullscreenDG();
     const slot = doc.getElementById('sfr_app_slot_1');
     if (slot && slot.parentElement === grid) grid.insertBefore(item, slot);
