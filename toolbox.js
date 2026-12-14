@@ -2011,13 +2011,12 @@
       win.clearInterval(t);
     }
   }, 500);
-})();
-// ========== Sum工具箱 · 防崩溃抢救补丁 (v1.1) ==========
+})();// ========== Sum工具箱 · 防崩溃抢救补丁 (v1.2 覆盖空楼+保原格式) ==========
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_rescue_patch_v11) return;
-  win.__st_sum_rescue_patch_v11 = true;
+  if (win.__st_sum_rescue_patch_v12) return;
+  win.__st_sum_rescue_patch_v12 = true;
 
   const K_RESCUE = 'st_sum_crash_rescue_v1';
   const lsGet = (k) => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
@@ -2026,11 +2025,10 @@
   const getCtx = () => (win.SillyTavern && typeof win.SillyTavern.getContext === 'function') ? win.SillyTavern.getContext() : null;
   const toast = (m, t = 'success') => (win.toastr && win.toastr[t]) ? win.toastr[t](m, '崩溃抢救') : win.alert(m);
 
-  // 1. 强制关掉自动保险箱和防误刷新，避免保存瞬间内存翻倍
   lsSet('st_toolbox_autovault_v1', '0');
   lsSet('st_toolbox_prevent_reload_v1', '0');
 
-  // 2. 跑字期间每 1 秒双保险缓存最新 1 条 AI 回复（兼容流式输出）
+  // 1. 仅抓取后台原始 mes（保留完整换行与正则标签，不再用 innerText 破坏格式）
   win.setInterval(() => {
     const stop = doc.getElementById('mes_stop');
     const isGen = stop && win.getComputedStyle(stop).display !== 'none';
@@ -2038,25 +2036,19 @@
     const cx = getCtx();
     if (!cx || !Array.isArray(cx.chat) || !cx.chat.length) return;
 
-    let text = '';
     const last = cx.chat[cx.chat.length - 1];
-    if (last && !last.is_user && last.mes) text = last.mes;
-
-    // 如果流式输出尚未写入 chat 数组，直接从屏幕最后一楼抓文本
-    const lastDom = doc.querySelector('#chat .mes[is_user="false"]:last-of-type .mes_text');
-    if (lastDom && lastDom.innerText && lastDom.innerText.trim().length > text.length) {
-      text = lastDom.innerText.trim();
-    }
-    if (!text || text.length < 10) return;
+    if (!last || last.is_user || !last.mes) return;
+    const raw = last.mes.trim();
+    if (raw.length < 10 || raw === '...') return;
 
     lsSet(K_RESCUE, JSON.stringify({
       charName: cx.name2 || '',
-      text,
+      text: last.mes,
       time: new Date().toTimeString().slice(0, 5)
     }));
   }, 1000);
 
-  // 3. 弹出顶部抢救条
+  // 2. 顶部抢救条（智能覆盖 ... 空楼，不产生重复楼层）
   function showRescueBar(saved) {
     if (doc.getElementById('st_sum_rescue_bar')) return;
     const bar = doc.createElement('div');
@@ -2073,15 +2065,35 @@
     doc.getElementById('sr_restore').onclick = async () => {
       const cx = getCtx();
       if (!cx || !Array.isArray(cx.chat)) return toast('请先进入对应角色聊天', 'warning');
-      cx.chat.push({ name: cx.name2 || saved.charName || 'Char', is_user: false, is_system: false, send_date: new Date().toLocaleString(), mes: saved.text });
+
+      const last = cx.chat[cx.chat.length - 1];
+      const lastTxt = (last && last.mes ? last.mes.trim() : '');
+      // 如果最后一楼是 AI 的空楼 / "..." 占位楼 / 残缺前缀，直接覆盖它，不新增重复楼
+      if (last && !last.is_user && (!lastTxt || lastTxt === '...' || saved.text.startsWith(lastTxt))) {
+        last.mes = saved.text;
+        last.swipes = [saved.text];
+        last.swipe_id = 0;
+      } else {
+        cx.chat.push({
+          name: cx.name2 || saved.charName || 'Char',
+          is_user: false,
+          is_system: false,
+          send_date: new Date().toLocaleString(),
+          mes: saved.text,
+          swipes: [saved.text],
+          swipe_id: 0
+        });
+      }
+
       lsDel(K_RESCUE);
       bar.remove();
       try {
         await cx.saveChat();
         if (cx.reloadCurrentChat) await cx.reloadCurrentChat();
-        toast('已补回刚才刷没的回复！');
-      } catch (e) { toast('已塞入末尾，请手动点一下保存', 'info'); }
+        toast('已无损补回（已自动覆盖空楼）');
+      } catch (e) { toast('已写入末尾，请手动保存', 'info'); }
     };
+
     doc.getElementById('sr_copy').onclick = () => {
       try { win.navigator.clipboard.writeText(saved.text); toast('已复制到剪贴板'); }
       catch (e) { win.prompt('请手动全选复制：', saved.text); }
@@ -2089,12 +2101,12 @@
     doc.getElementById('sr_close').onclick = () => { lsDel(K_RESCUE); bar.remove(); };
   }
 
-  // 4. 启动提示 + 检测上次未保存回复
+  // 3. 启动检测
   const checkTimer = win.setInterval(() => {
     const cx = getCtx();
     if (!cx || !Array.isArray(cx.chat) || !cx.chat.length) return;
     win.clearInterval(checkTimer);
-    toast('崩溃抢救补丁 v1.1 已就绪', 'info');
+    toast('崩溃抢救补丁 v1.2 已就绪', 'info');
 
     const raw = lsGet(K_RESCUE);
     if (!raw) return;
@@ -2102,7 +2114,7 @@
       const saved = JSON.parse(raw);
       if (!saved || !saved.text) return lsDel(K_RESCUE);
       const last = cx.chat[cx.chat.length - 1];
-      if (last && !last.is_user && last.mes && last.mes.slice(0, 35) === saved.text.slice(0, 35)) {
+      if (last && !last.is_user && last.mes && last.mes.trim().length >= saved.text.trim().length && last.mes.slice(0, 35) === saved.text.slice(0, 35)) {
         lsDel(K_RESCUE);
         return;
       }
