@@ -1,12 +1,12 @@
 // ==========================================================================
-// 👥💬 【Sum工具箱独立模块：play.js v3.1（3列Char大图列表 + 房间号配对 + 5色主题 + 真实好友联机）】
+// 👥💬 【Sum工具箱独立模块：play.js v3.2（高质感日系通栏主页 + 精修全屏私聊 + 3列Char大图 + 房间配对）】
 // 📌 用法：直接覆盖仓库里的 play.js，提交后在酒馆更新扩展并刷新即可
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_friends_v31) return;
-  win.__st_sum_friends_v31 = true;
+  if (win.__st_sum_friends_v32) return;
+  win.__st_sum_friends_v32 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PROFILE = 'st_sum_friend_profile_v3';
@@ -21,7 +21,7 @@
   const lsGet = (k) => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { win.localStorage.setItem(k, v); } catch (e) {} };
 
-  // ========== 1. 身份、主题与多语言配置 ==========
+  // ========== 1. 身份、主题与多语言 ==========
   let myId = lsGet(K_MY_ID);
   if (!myId) {
     myId = `sum-${Math.random().toString(36).slice(2, 8)}`;
@@ -41,34 +41,46 @@
   try { Object.assign(frTheme, JSON.parse(lsGet(K_THEME) || '{}')); } catch (e) {}
 
   const THEME_PRESETS = [
-    { id: 'snow', bg: '#F4F5F7', card: '#FFFFFF', dot: '#E5E7EB', zh: '雪白', ja: 'スノーホワイト', en: 'Snow' },
-    { id: 'oat', bg: '#F5F2EB', card: '#FCFBF8', dot: '#E5DEC9', zh: '燕麦', ja: 'オートミール', en: 'Oatmeal' },
-    { id: 'silver', bg: '#ECEEF2', card: '#F8F9FB', dot: '#CBD5E1', zh: '冷银', ja: 'クールシルバー', en: 'Silver' },
-    { id: 'pink', bg: '#F8F1F3', card: '#FFFBFD', dot: '#F0D9E0', zh: '雾粉', ja: 'ミスティピンク', en: 'Pink' },
-    { id: 'sage', bg: '#EFF4F1', card: '#F9FCFA', dot: '#CFE0D5', zh: '鼠尾草', ja: 'セージグリーン', en: 'Sage' }
+    { id: 'snow', bg: '#FFFFFF', sub: '#F6F7F9', dot: '#E5E7EB', zh: '雪白', ja: 'スノーホワイト', en: 'Snow' },
+    { id: 'oat', bg: '#FCFBF8', sub: '#F4F1EA', dot: '#E5DEC9', zh: '燕麦', ja: 'オートミール', en: 'Oatmeal' },
+    { id: 'silver', bg: '#F8F9FB', sub: '#EEF0F4', dot: '#CBD5E1', zh: '冷银', ja: 'クールシルバー', en: 'Silver' },
+    { id: 'pink', bg: '#FFFBFD', sub: '#F8EFF3', dot: '#F0D9E0', zh: '雾粉', ja: 'ミスティピンク', en: 'Pink' },
+    { id: 'sage', bg: '#F9FCFA', sub: '#EDF3EF', dot: '#CFE0D5', zh: '鼠尾草', ja: 'セージグリーン', en: 'Sage' }
   ];
 
   const I18N = {
     zh: {
       tChars: '角色', tQuotes: '剧情墙', tRoom: '房间', tTheme: '主题',
-      copyId: '复制好友码', editProf: '编辑资料', addFriend: '添加好友',
+      copyId: '复制ID', editProf: '编辑资料', addFriend: '添加好友',
       friendsTitle: '好友 · FRIENDS', chatting: '在聊中',
-      roomTitle: '在线配对房间', joinRoom: '进入房间', leaveRoom: '退出房间',
-      customColor: '自定义主题与气泡色', reset: '重置', langTitle: '语言设置 · LANGUAGE'
+      sFriends: '好友', sChars: '角色', sLikes: '获赞',
+      online: '在线连线中', offline: '离线',
+      roomTitle: '在线配对房间', joinRoom: '进入房间', leaveRoom: '退室',
+      customColor: '自定义气泡主色', reset: '重置', langTitle: '语言设置 · LANGUAGE',
+      shareFloor: '分享最新楼', poke: '戳一戳', like: '点赞', send: '发送',
+      emptyChat: '暂无消息，发条耳语打个招呼吧'
     },
     ja: {
-      tChars: 'いいね', tQuotes: 'プレイリスト', tRoom: 'ルーム', tTheme: 'テーマ',
+      tChars: 'いいね', tQuotes: 'リスト', tRoom: 'ルーム', tTheme: 'テーマ',
       copyId: 'IDコピー', editProf: 'プロフィール編集', addFriend: '友達追加',
       friendsTitle: '好友 · FRIENDS', chatting: '再生中',
-      roomTitle: 'オンラインペアリングルーム', joinRoom: 'ルームに入る', leaveRoom: '退室する',
-      customColor: 'カスタムテーマ＆吹き出し色', reset: 'リセット', langTitle: '言語設定 · LANGUAGE'
+      sFriends: '友達', sChars: 'キャラ', sLikes: 'いいね',
+      online: 'オンライン共聴中', offline: 'オフライン',
+      roomTitle: 'オンラインペアリングルーム', joinRoom: 'ルームに入る', leaveRoom: '退室',
+      customColor: 'カスタム吹き出し色', reset: 'リセット', langTitle: '言語設定 · LANGUAGE',
+      shareFloor: '最新を共有', poke: 'つつく', like: 'いいね', send: '送信',
+      emptyChat: 'メッセージはありません'
     },
     en: {
       tChars: 'Chars', tQuotes: 'Quotes', tRoom: 'Room', tTheme: 'Theme',
       copyId: 'Copy ID', editProf: 'Edit Profile', addFriend: 'Add',
       friendsTitle: 'FRIENDS', chatting: 'Active',
+      sFriends: 'Friends', sChars: 'Chars', sLikes: 'Likes',
+      online: 'Online', offline: 'Offline',
       roomTitle: 'Online Pairing Room', joinRoom: 'Join Room', leaveRoom: 'Leave',
-      customColor: 'Custom Theme & Bubble Color', reset: 'Reset', langTitle: 'LANGUAGE'
+      customColor: 'Custom Bubble Color', reset: 'Reset', langTitle: 'LANGUAGE',
+      shareFloor: 'Share Floor', poke: 'Poke', like: 'Like', send: 'Send',
+      emptyChat: 'No messages yet, say hi!'
     }
   };
   const T = (key) => (I18N[frTheme.lang] || I18N.zh)[key] || key;
@@ -101,22 +113,21 @@
     reader.readAsDataURL(file);
   }
 
-  // ========== 2. PeerJS 真实联机 + 房间配对引擎 ==========
+  // ========== 2. PeerJS 真实联机 + 房间配对 ==========
   let peer = null, roomHostPeer = null;
-  let peerStatus = '连接中...';
   let isPeerOnline = false;
   let currentRoomCode = '';
-  let roomStatusText = '未加入房间';
+  let roomStatusText = '';
   const conns = new Map();
   const onlineMeta = new Map();
 
   let activeChatFriendId = null;
-  let subTab = 'chars'; // chars | quotes | room | theme
+  let subTab = 'chars';
   let showAddBox = false;
   let showEditBox = false;
   let latestWhisper = null;
 
-  function getCurCharName() { const c = getCtx(); return (c && c.name2) ? c.name2 : '大厅空闲中'; }
+  function getCurCharName() { const c = getCtx(); return (c && c.name2) ? c.name2 : ''; }
 
   function loadPeerJS(cb) {
     if (win.Peer) return cb();
@@ -128,7 +139,7 @@
     sc.id = 'st_sum_peerjs_cdn';
     sc.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
     sc.onload = () => cb();
-    sc.onerror = () => { peerStatus = '组件加载失败'; refreshFriendsUI(); };
+    sc.onerror = () => { isPeerOnline = false; refreshFriendsUI(); };
     doc.head.appendChild(sc);
   }
 
@@ -189,7 +200,6 @@
     try { setupConn(peer.connect(fid, { reliable: true })); } catch (e) {}
   }
 
-  // 房间号配对逻辑：尝试当房主，如果房间已存在则直接连入房主
   function joinPairingRoom(code) {
     const clean = (code || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
     if (!clean) return toast('请输入房间号（如 8866）', 'warning');
@@ -204,36 +214,29 @@
         const host = new win.Peer(roomId);
         roomHostPeer = host;
         host.on('open', () => {
-          roomStatusText = `已创建房间【${clean}】，等待好友进入`;
-          toast(`已创建房间 ${clean}，快让好友输房间号加入！`);
+          roomStatusText = `已创建房间【${clean}】，等待好友加入`;
+          toast(`已创建房间 ${clean}`);
           refreshFriendsUI();
         });
         host.on('connection', (conn) => {
           setupConn(conn);
-          roomStatusText = `房间【${clean}】已配对成功`;
-          toast(`好友已进入房间【${clean}】！`);
+          roomStatusText = `房间【${clean}】配对成功`;
+          toast(`好友已进入房间【${clean}】`);
           refreshFriendsUI();
         });
         host.on('error', (err) => {
           if (err && err.type === 'unavailable-id') {
-            // 房间已存在，直接作为成员连入
             try { host.destroy(); } catch (e) {}
             roomHostPeer = null;
             if (peer && isPeerOnline) {
-              const conn = peer.connect(roomId, { reliable: true });
-              setupConn(conn);
+              setupConn(peer.connect(roomId, { reliable: true }));
               roomStatusText = `已加入房间【${clean}】`;
-              toast(`已加入房间【${clean}】！`);
-            } else {
-              roomStatusText = '个人节点未连线，请稍后重试';
-            }
+              toast(`已加入房间【${clean}】`);
+            } else roomStatusText = '个人节点未连线，请稍后重试';
             refreshFriendsUI();
           }
         });
-      } catch (e) {
-        roomStatusText = '进房失败';
-        refreshFriendsUI();
-      }
+      } catch (e) { roomStatusText = '进房失败'; refreshFriendsUI(); }
     });
   }
 
@@ -244,7 +247,7 @@
       if (conns.has(roomId)) { try { conns.get(roomId).close(); } catch (e) {} conns.delete(roomId); }
     }
     currentRoomCode = '';
-    roomStatusText = '未加入房间';
+    roomStatusText = '';
     if (!silent) { toast('已退出房间', 'info'); refreshFriendsUI(); }
   }
 
@@ -254,27 +257,23 @@
         peer = new win.Peer(myId);
         peer.on('open', () => {
           isPeerOnline = true;
-          peerStatus = '在线共听中';
           friends.forEach(f => connectToFriend(f.id));
           refreshFriendsUI();
         });
         peer.on('connection', (conn) => setupConn(conn));
         peer.on('disconnected', () => {
-          isPeerOnline = false; peerStatus = '离线'; refreshFriendsUI();
+          isPeerOnline = false; refreshFriendsUI();
           win.setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 3000);
         });
-        peer.on('error', (err) => {
-          peerStatus = (err && err.type === 'unavailable-id') ? 'ID被占用' : '离线';
-          refreshFriendsUI();
-        });
-      } catch (e) { peerStatus = '初始化失败'; }
+        peer.on('error', () => { isPeerOnline = false; refreshFriendsUI(); });
+      } catch (e) { isPeerOnline = false; }
     });
   }
   initPeer();
 
   win.setInterval(() => { if (isPeerOnline) conns.forEach(c => sendHello(c)); }, 15000);
 
-  // ========== 3. 角色卡列表读取与切卡 ==========
+  // ========== 3. 角色卡读取与切卡 ==========
   function getCharAvatarUrl(av) { return av ? `/thumbnail?type=avatar&file=${encodeURIComponent(av)}` : ''; }
   function getCharFallbackUrl(av) { return av ? `/characters/${encodeURIComponent(av)}` : ''; }
   function fmtHeartCount(words) {
@@ -287,7 +286,7 @@
     try {
       if (typeof c.selectCharacterById === 'function') {
         await c.selectCharacterById(String(idx));
-        toast(`已切换角色：${c.characters[idx]?.name || ''}`);
+        toast(`已切换：${c.characters[idx]?.name || ''}`);
         doc.getElementById('st_sum_overlay')?.remove();
         return;
       }
@@ -296,88 +295,120 @@
     } catch (e) { toast('切卡失败', 'error'); }
   }
 
-  // ========== 4. 样式与主题变量 ==========
+  // ========== 4. 高质感通栏极简 CSS ==========
   function applyFrThemeVars() {
     const modal = doc.getElementById('st_sum_modal');
     if (!modal) return;
     const p = THEME_PRESETS.find(x => x.id === frTheme.preset) || THEME_PRESETS[0];
     modal.style.setProperty('--sfr-bg', p.bg);
-    modal.style.setProperty('--sfr-card', p.card);
+    modal.style.setProperty('--sfr-sub', p.sub);
     modal.style.setProperty('--sfr-accent', frTheme.accent || '#18181B');
   }
 
   function ensureFrStyles() {
-    if (doc.getElementById('st_sum_fr_style_v31')) return;
+    if (doc.getElementById('st_sum_fr_style_v32')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_fr_style_v31';
+    st.id = 'st_sum_fr_style_v32';
     st.textContent = `
-      .sfr-wrap{display:flex;flex-direction:column;gap:11px;padding-bottom:6px}
-      .sfr-whisper{background:var(--sfr-card,#FFF);border:1px solid #ECEEF2;border-radius:16px;padding:9px 11px;display:flex;align-items:center;gap:9px;box-shadow:0 2px 8px rgba(17,24,39,.03)}
-      .sfr-whisper-av{width:34px;height:34px;border-radius:50%;background:#F3F4F6;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#4B5563;flex:none;overflow:hidden}
+      /* 通栏纯白质感，消除嵌套卡片臃肿感 */
+      #st_sum_modal .sum-pane[data-pane="friends"].active{
+        background:var(--sfr-bg,#FFF);
+        margin:-13px;
+        padding:14px 15px 16px;
+        min-height:calc(100% + 26px);
+        gap:0;
+      }
+      .sfr-wrap{display:flex;flex-direction:column;gap:0;flex:1}
+
+      /* 顶部耳语通知条 */
+      .sfr-whisper{background:var(--sfr-sub,#F6F7F9);border:1px solid #ECEEF2;border-radius:14px;padding:9px 11px;display:flex;align-items:center;gap:9px;margin-bottom:12px}
+      .sfr-whisper-av{width:34px;height:34px;border-radius:50%;background:#E5E7EB;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#4B5563;flex:none;overflow:hidden}
       .sfr-whisper-av img{width:100%;height:100%;object-fit:cover}
       .sfr-whisper-mid{min-width:0;flex:1}
       .sfr-whisper-top{display:flex;align-items:center;gap:6px;font-size:12px}
       .sfr-whisper-name{font-weight:600;color:#111827}
       .sfr-whisper-tag{font-size:10.5px;color:#9CA3AF}
       .sfr-whisper-txt{font-size:12px;color:#374151;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .sfr-pill-btn{background:#F8F9FA;color:#111827;border:1px solid #E5E7EB;border-radius:99px;padding:5px 11px;font-size:11px;font-weight:500;cursor:pointer;white-space:nowrap}
-      .sfr-pill-btn:active{background:#E5E7EB}
 
-      .sfr-profile-card{background:var(--sfr-card,#FFF);border-radius:18px;padding:11px;box-shadow:0 1px 3px rgba(17,24,39,.03)}
-      .sfr-banner{width:100%;height:96px;border-radius:14px;background:linear-gradient(135deg,#EAECEF 0%,#F7F8FA 50%,#E5E7EB 100%);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#D1D5DB;font-size:30px;font-weight:800;letter-spacing:4px}
+      /* 精致胶囊按钮 */
+      .sfr-pill-btn{background:#FFF;color:#111827;border:1px solid #E5E7EB;border-radius:99px;padding:5px 12px;font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap;flex:none;transition:background .15s}
+      .sfr-pill-btn:active{background:#F3F4F6}
+
+      /* 主页头图 + 精准对齐的头像与按钮 */
+      .sfr-banner{width:100%;height:104px;border-radius:16px;background:linear-gradient(135deg,#ECEEF2 0%,#F7F8FA 52%,#E5E7EB 100%);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#D1D5DB;font-size:32px;font-weight:800;letter-spacing:5px}
       .sfr-banner img{width:100%;height:100%;object-fit:cover;display:block}
-      .sfr-av-row{display:flex;align-items:flex-end;justify-content:space-between;margin-top:-26px;padding:0 5px;position:relative;z-index:2}
-      .sfr-main-av{width:58px;height:58px;border-radius:50%;border:3px solid #FFF;background:#E5E7EB;box-shadow:0 4px 12px rgba(17,24,39,.1);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;color:#4B5563;flex:none;cursor:pointer}
+      .sfr-av-row{display:flex;align-items:flex-start;justify-content:space-between;padding:0 4px;position:relative;z-index:2}
+      .sfr-main-av{width:64px;height:64px;margin-top:-32px;border-radius:50%;border:3.5px solid var(--sfr-bg,#FFF);background:#E5E7EB;box-shadow:0 4px 14px rgba(17,24,39,.1);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:#4B5563;flex:none;cursor:pointer}
       .sfr-main-av img{width:100%;height:100%;object-fit:cover}
-      .sfr-act-btns{display:flex;gap:6px;padding-bottom:2px}
-      .sfr-info{padding:9px 5px 2px}
-      .sfr-name{font-size:15.5px;font-weight:700;color:#111827}
-      .sfr-handle{font-size:11.5px;color:#9CA3AF;margin-top:2px;cursor:pointer;display:inline-block}
-      .sfr-bio{font-size:12px;color:#374151;margin-top:5px;line-height:1.45}
-      .sfr-stats-line{display:flex;gap:14px;margin-top:8px;font-size:11.5px;color:#6B7280}
+      .sfr-act-btns{display:flex;gap:7px;margin-top:8px;flex-wrap:nowrap}
+
+      .sfr-info{padding:8px 4px 14px}
+      .sfr-name{font-size:16.5px;font-weight:700;color:#111827;letter-spacing:-.2px}
+      .sfr-handle{font-size:12px;color:#9CA3AF;margin-top:2px;cursor:pointer;display:inline-block}
+      .sfr-bio{font-size:12.5px;color:#374151;margin-top:6px;line-height:1.5}
+      .sfr-stats-line{display:flex;gap:16px;margin-top:10px;font-size:12px;color:#6B7280}
       .sfr-stats-line b{color:#111827;font-weight:700;margin-right:3px}
 
-      .sfr-friends-sec{background:var(--sfr-card,#FFF);border-radius:16px;padding:11px;box-shadow:0 1px 2px rgba(17,24,39,.03)}
-      .sfr-sec-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
-      .sfr-sec-title{font-size:12px;font-weight:700;color:#111827}
+      /* 好友横向栏（无多余外框，细线分隔） */
+      .sfr-friends-sec{padding:12px 2px 14px;border-top:1px solid #F1F2F4}
+      .sfr-sec-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+      .sfr-sec-title{font-size:12px;font-weight:700;color:#111827;letter-spacing:.3px}
       .sfr-online-pill{display:flex;align-items:center;gap:5px;font-size:11px;color:#4B5563}
       .sfr-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
-      .sfr-h-scroll{display:flex;gap:11px;overflow-x:auto;padding:2px 2px 3px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+      .sfr-h-scroll{display:flex;gap:13px;overflow-x:auto;padding:2px 2px 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
       .sfr-h-scroll::-webkit-scrollbar{display:none}
-      .sfr-f-item{flex:none;width:52px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
-      .sfr-f-ring{width:46px;height:46px;border-radius:50%;padding:2px;border:2px solid #E5E7EB;position:relative;display:flex;align-items:center;justify-content:center}
+      .sfr-f-item{flex:none;width:54px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
+      .sfr-f-ring{width:48px;height:48px;border-radius:50%;padding:2px;border:1.8px solid #E5E7EB;position:relative;display:flex;align-items:center;justify-content:center}
       .sfr-f-ring.online{border-color:#10B981}
       .sfr-f-av{width:100%;height:100%;border-radius:50%;background:#F3F4F6;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#4B5563}
       .sfr-f-av img{width:100%;height:100%;object-fit:cover}
-      .sfr-f-badge{position:absolute;right:-2px;bottom:-2px;width:15px;height:15px;border-radius:50%;background:var(--sfr-accent,#18181B);color:#FFF;font-size:8.5px;display:flex;align-items:center;justify-content:center;border:2px solid #FFF}
+      .sfr-f-badge{position:absolute;right:-2px;bottom:-2px;width:15px;height:15px;border-radius:50%;background:var(--sfr-accent,#18181B);color:#FFF;font-size:8.5px;display:flex;align-items:center;justify-content:center;border:2px solid var(--sfr-bg,#FFF)}
       .sfr-f-unread{position:absolute;right:-2px;top:-2px;min-width:15px;height:15px;padding:0 4px;border-radius:99px;background:#EF4444;color:#FFF;font-size:9px;font-weight:600;display:flex;align-items:center;justify-content:center;border:1.5px solid #FFF}
       .sfr-f-name{font-size:11px;color:#374151;width:100%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .sfr-add-circle{width:46px;height:46px;border-radius:50%;background:#F3F4F6;border:1px dashed #D1D5DB;display:flex;align-items:center;justify-content:center;font-size:19px;color:#6B7280}
+      .sfr-add-circle{width:48px;height:48px;border-radius:50%;background:var(--sfr-sub,#F6F7F9);border:1px dashed #D1D5DB;display:flex;align-items:center;justify-content:center;font-size:19px;color:#6B7280}
 
-      /* 4个主分栏导航 */
-      .sfr-nav{display:flex;background:var(--sfr-card,#FFF);border-radius:14px;padding:5px 4px;border:1px solid #ECEEF2}
-      .sfr-nav-item{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 0;font-size:11.5px;color:#9CA3AF;cursor:pointer;position:relative;font-weight:500}
+      /* 4个分栏（极简底线） */
+      .sfr-nav{display:flex;border-top:1px solid #F1F2F4;border-bottom:1px solid #F1F2F4;margin-bottom:12px}
+      .sfr-nav-item{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:10px 0;font-size:12px;color:#9CA3AF;cursor:pointer;position:relative;font-weight:500}
       .sfr-nav-item.active{color:#111827;font-weight:600}
       .sfr-nav-item.active::after{content:'';position:absolute;bottom:0;left:22%;right:22%;height:2px;background:var(--sfr-accent,#18181B);border-radius:2px}
 
-      /* 3列竖版 Char 大图网格（1:1 还原图3） */
+      /* 3列竖版 Char 大图 */
       .sfr-char-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
       .sfr-char-card{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#E5E7EB;cursor:pointer}
       .sfr-char-card img{width:100%;height:100%;object-fit:cover;display:block}
-      .sfr-char-live{position:absolute;top:6px;left:6px;background:rgba(255,255,255,.92);color:#111827;font-size:9.5px;font-weight:600;padding:2px 6px;border-radius:6px;display:flex;align-items:center;gap:3px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
-      .sfr-char-grad{position:absolute;inset:auto 0 0 0;padding:20px 6px 6px;background:linear-gradient(to top,rgba(0,0,0,.72),transparent);color:#FFF}
+      .sfr-char-live{position:absolute;top:6px;left:6px;background:rgba(255,255,255,.94);color:#111827;font-size:9.5px;font-weight:600;padding:2px 6px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+      .sfr-char-grad{position:absolute;inset:auto 0 0 0;padding:22px 7px 6px;background:linear-gradient(to top,rgba(0,0,0,.72),transparent);color:#FFF}
       .sfr-char-name{font-size:11.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .sfr-char-heart{font-size:10px;opacity:.9;margin-top:1px}
 
-      /* 5色主题卡片（1:1 还原图1） */
-      .sfr-swatch-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+      /* 5色主题与设置块 */
+      .sfr-sub-box{background:var(--sfr-sub,#F6F7F9);border-radius:14px;padding:12px}
+      .sfr-swatch-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
       .sfr-swatch{background:#FFF;border:1.5px solid #ECEEF2;border-radius:12px;padding:9px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
-      .sfr-swatch.active{border-color:var(--sfr-accent,#18181B);background:#F9FAFB}
+      .sfr-swatch.active{border-color:var(--sfr-accent,#18181B)}
       .sfr-swatch-dot{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.06)}
       .sfr-swatch-lbl{font-size:10px;color:#374151;text-align:center;line-height:1.2}
-      .sfr-lang-row{display:flex;gap:6px}
+      .sfr-lang-row{display:flex;gap:6px;margin-top:8px}
       .sfr-lang-btn{flex:1;background:#FFF;border:1px solid #E5E7EB;border-radius:9px;padding:7px 0;font-size:11.5px;color:#374151;cursor:pointer;text-align:center;font-weight:500}
       .sfr-lang-btn.active{background:var(--sfr-accent,#18181B);color:#FFF;border-color:var(--sfr-accent,#18181B)}
+
+      /* 精修全屏私聊视图 */
+      .sfr-chat-shell{display:flex;flex-direction:column;height:100%;min-height:445px;flex:1}
+      .sfr-chat-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:11px;border-bottom:1px solid #F1F2F4}
+      .sfr-chat-head-l{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+      .sfr-icon-btn{width:30px;height:30px;border-radius:50%;background:var(--sfr-sub,#F6F7F9);color:#374151;border:none;display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;flex:none}
+      .sfr-icon-btn:active{background:#E5E7EB}
+      .sfr-chat-body{flex:1;overflow-y:auto;padding:14px 2px;display:flex;flex-direction:column;gap:10px}
+      .sfr-chat-empty{margin:auto;text-align:center;color:#9CA3AF;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px}
+      .sfr-chat-tools{display:flex;gap:6px;padding:8px 0 6px;border-top:1px solid #F1F2F4}
+      .sfr-mini-pill{background:var(--sfr-sub,#F6F7F9);color:#4B5563;border:none;border-radius:99px;padding:4px 10px;font-size:11px;font-weight:500;cursor:pointer}
+      .sfr-mini-pill:active{background:#E5E7EB}
+      .sfr-chat-input-bar{display:flex;align-items:center;gap:7px;padding-top:2px}
+      .sfr-chat-inp{flex:1;background:var(--sfr-sub,#F6F7F9);border:1px solid transparent;border-radius:99px;padding:9px 14px;font-size:12.5px;color:#111827;outline:none}
+      .sfr-chat-inp:focus{background:#FFF;border-color:#D1D5DB}
+      .sfr-chat-send{background:var(--sfr-accent,#18181B);color:#FFF;border:none;border-radius:99px;padding:8px 16px;font-size:12px;font-weight:500;cursor:pointer;flex:none}
+      .sfr-chat-send:active{opacity:.75}
     `;
     doc.head.appendChild(st);
   }
@@ -391,7 +422,7 @@
     const pane = doc.querySelector('#st_sum_modal .sum-pane[data-pane="friends"]');
     if (!pane) return;
 
-    // A. 私聊子界面
+    // A. 精修全屏私聊页
     if (activeChatFriendId) {
       const fr = friends.find(x => x.id === activeChatFriendId);
       if (!fr) { activeChatFriendId = null; refreshFriendsUI(); return; }
@@ -399,30 +430,35 @@
       fr.unread = 0; saveFriends();
 
       pane.innerHTML = `
-        <div class="sum-card sum-col" style="padding:10px 12px;gap:8px;height:100%;">
-          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #F3F4F6;padding-bottom:8px;gap:6px;">
-            <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">
-              <button id="sum_fr_back" class="sum-btn sum-btn-soft sum-btn-sm">←</button>
-              <div class="sfr-whisper-av" style="width:30px;height:30px;">${avHTML(fr.avatar, fr.name)}</div>
+        <div class="sfr-chat-shell">
+          <div class="sfr-chat-head">
+            <div class="sfr-chat-head-l">
+              <button id="sum_fr_back" class="sfr-icon-btn">←</button>
+              <div class="sfr-whisper-av" style="width:34px;height:34px;">${avHTML(fr.avatar, fr.name)}</div>
               <div style="min-width:0;">
-                <div style="font-size:13px;font-weight:600;color:#111827;display:flex;align-items:center;gap:4px;">
-                  <span class="sfr-dot" style="background:${meta.online ? '#10B981' : '#D1D5DB'};"></span>
+                <div style="font-size:13.5px;font-weight:600;color:#111827;display:flex;align-items:center;gap:5px;">
                   <span id="sum_chat_fname" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+                  <span class="sfr-dot" style="background:${meta.online ? '#10B981' : '#D1D5DB'};"></span>
                 </div>
-                <div style="font-size:10px;color:#9CA3AF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${meta.online ? (meta.charName ? `在聊：${meta.charName}` : '在线') : '离线'}</div>
+                <div style="font-size:10.5px;color:#9CA3AF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                  ${meta.online ? (meta.charName ? `在聊：${meta.charName}` : T('online')) : T('offline')}
+                </div>
               </div>
             </div>
-            <div style="display:flex;gap:4px;flex:none;">
-              <button id="sum_fr_like_btn" class="sum-btn sum-btn-soft sum-btn-sm">♡</button>
-              <button id="sum_fr_poke_btn" class="sum-btn sum-btn-soft sum-btn-sm">戳</button>
-              <button id="sum_fr_share_floor" class="sum-btn sum-btn-soft sum-btn-sm">分享楼</button>
-              <button id="sum_fr_del_btn" class="sum-btn-link" style="color:#9CA3AF;padding:2px 4px;">✕</button>
-            </div>
+            <button id="sum_fr_del_btn" class="sfr-icon-btn" style="color:#9CA3AF;font-size:12px;" title="删除好友">✕</button>
           </div>
-          <div id="sum_fr_msg_box" style="flex:1;min-height:230px;max-height:330px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;"></div>
-          <div class="sum-row" style="padding-top:6px;border-top:1px solid #F3F4F6;">
-            <input id="sum_fr_chat_inp" class="sum-input" placeholder="${meta.online ? '发消息给好友...' : '好友当前离线...'}" style="flex:1;">
-            <button id="sum_fr_chat_send" class="sum-btn sum-btn-sm" style="background:var(--sfr-accent,#18181B);">发送</button>
+
+          <div id="sum_fr_msg_box" class="sfr-chat-body"></div>
+
+          <div class="sfr-chat-tools">
+            <button id="sum_fr_share_floor" class="sfr-mini-pill">📖 ${T('shareFloor')}</button>
+            <button id="sum_fr_poke_btn" class="sfr-mini-pill">👉 ${T('poke')}</button>
+            <button id="sum_fr_like_btn" class="sfr-mini-pill">♡ ${T('like')}</button>
+          </div>
+
+          <div class="sfr-chat-input-bar">
+            <input id="sum_fr_chat_inp" class="sfr-chat-inp" placeholder="${meta.online ? '发条耳语...' : T('offline') + '...'}">
+            <button id="sum_fr_chat_send" class="sfr-chat-send">${T('send')}</button>
           </div>
         </div>
       `;
@@ -430,23 +466,23 @@
 
       const msgBox = doc.getElementById('sum_fr_msg_box');
       if (!fr.msgs || !fr.msgs.length) {
-        msgBox.innerHTML = '<div class="sum-muted" style="margin:auto;">暂无聊天记录，发条耳语打招呼吧</div>';
+        msgBox.innerHTML = `<div class="sfr-chat-empty"><span style="font-size:20px;opacity:.4;">✦</span><span>${T('emptyChat')}</span></div>`;
       } else {
+        const meBg = frTheme.accent || '#18181B';
         fr.msgs.forEach(m => {
           const wrap = doc.createElement('div');
           wrap.style.cssText = `display:flex;flex-direction:column;align-items:${m.from === 'me' ? 'flex-end' : 'flex-start'};`;
           const bubble = doc.createElement('div');
-          const meBg = frTheme.accent || '#18181B';
           if (m.type === 'quote') {
-            bubble.style.cssText = `max-width:86%;padding:8px 10px;border-radius:12px;font-size:11.5px;line-height:1.5;background:${m.from === 'me' ? meBg : '#F3F4F6'};color:${m.from === 'me' ? '#FFF' : '#111827'};border-left:3px solid ${m.from === 'me' ? '#9CA3AF' : meBg};white-space:pre-wrap;word-break:break-word;`;
-            bubble.innerHTML = `<div style="font-size:10px;opacity:.7;margin-bottom:3px;">📖 剧情片段 · ${m.charName || '角色'}</div><div></div>`;
+            bubble.style.cssText = `max-width:86%;padding:9px 11px;border-radius:14px;font-size:11.5px;line-height:1.5;background:${m.from === 'me' ? meBg : '#F3F4F6'};color:${m.from === 'me' ? '#FFF' : '#111827'};border-left:3px solid ${m.from === 'me' ? 'rgba(255,255,255,.45)' : meBg};white-space:pre-wrap;word-break:break-word;`;
+            bubble.innerHTML = `<div style="font-size:10px;opacity:.7;margin-bottom:3px;">📖 ${m.charName || '角色'}</div><div></div>`;
             bubble.querySelector('div:last-child').textContent = m.text;
           } else {
-            bubble.style.cssText = `max-width:82%;padding:7px 11px;border-radius:13px;font-size:12.5px;line-height:1.45;background:${m.from === 'me' ? meBg : '#F3F4F6'};color:${m.from === 'me' ? '#FFF' : '#111827'};white-space:pre-wrap;word-break:break-word;`;
+            bubble.style.cssText = `max-width:80%;padding:8px 13px;border-radius:16px;font-size:12.5px;line-height:1.45;background:${m.from === 'me' ? meBg : '#F3F4F6'};color:${m.from === 'me' ? '#FFF' : '#111827'};white-space:pre-wrap;word-break:break-word;`;
             bubble.textContent = m.text;
           }
           const tEl = doc.createElement('span');
-          tEl.style.cssText = 'font-size:9.5px;color:#9CA3AF;margin-top:2px;';
+          tEl.style.cssText = 'font-size:9.5px;color:#9CA3AF;margin-top:3px;padding:0 2px;';
           tEl.textContent = m.time || '';
           wrap.appendChild(bubble); wrap.appendChild(tEl); msgBox.appendChild(wrap);
         });
@@ -492,7 +528,7 @@
       return;
     }
 
-    // B. 日系主页主界面
+    // B. 精修通栏主页
     const c = getCtx();
     const allChars = (c && Array.isArray(c.characters)) ? c.characters : [];
     const allQuotes = [];
@@ -502,7 +538,7 @@
       <div class="sfr-whisper">
         <div class="sfr-whisper-av">${avHTML(latestWhisper.avatar, latestWhisper.name)}</div>
         <div class="sfr-whisper-mid">
-          <div class="sfr-whisper-top"><span class="sfr-whisper-name"></span><span class="sfr-whisper-tag">耳语消息 · ${latestWhisper.time}</span></div>
+          <div class="sfr-whisper-top"><span class="sfr-whisper-name"></span><span class="sfr-whisper-tag">耳语 · ${latestWhisper.time}</span></div>
           <div class="sfr-whisper-txt"></div>
         </div>
         <button id="sfr_whisper_reply" class="sfr-pill-btn">回复</button>
@@ -513,24 +549,19 @@
     if (subTab === 'chars') {
       subBodyHTML = `<div id="sfr_char_grid" class="sfr-char-grid"></div>`;
     } else if (subTab === 'quotes') {
-      subBodyHTML = `
-        <div class="sum-card sum-col">
-          <div class="sfr-sec-top" style="margin-bottom:2px;"><span class="sfr-sec-title">${T('tQuotes')} (${allQuotes.length})</span></div>
-          <div id="sfr_quotes_list" class="sum-col" style="max-height:240px;overflow-y:auto;"></div>
-        </div>
-      `;
+      subBodyHTML = `<div id="sfr_quotes_list" class="sum-col"></div>`;
     } else if (subTab === 'room') {
       subBodyHTML = `
-        <div class="sum-card sum-col">
-          <div class="sfr-sec-top" style="margin-bottom:2px;">
+        <div class="sfr-sub-box sum-col">
+          <div class="sfr-sec-top" style="margin-bottom:0;">
             <span class="sfr-sec-title">${T('roomTitle')}</span>
-            <span class="sfr-online-pill"><span class="sfr-dot" style="background:${currentRoomCode ? '#10B981' : '#D1D5DB'};"></span>${currentRoomCode ? '房间在线' : '离线'}</span>
+            <span class="sfr-online-pill"><span class="sfr-dot" style="background:${currentRoomCode ? '#10B981' : '#D1D5DB'};"></span>${currentRoomCode ? T('online') : T('offline')}</span>
           </div>
-          <div style="font-size:11.5px;color:#9CA3AF;">${roomStatusText}</div>
+          ${roomStatusText ? `<div style="font-size:11.5px;color:#6B7280;">${roomStatusText}</div>` : ''}
           <div class="sum-row">
-            <input id="sfr_room_code_inp" class="sum-input" style="width:84px;flex:none;text-align:center;font-weight:600;" value="${currentRoomCode || '8866'}" placeholder="房间号">
+            <input id="sfr_room_code_inp" class="sum-input" style="width:82px;flex:none;text-align:center;font-weight:600;background:#FFF;" value="${currentRoomCode || '8866'}" placeholder="房间号">
             <button id="sfr_room_join_btn" class="sum-btn" style="flex:1;background:var(--sfr-accent,#18181B);">${T('joinRoom')}</button>
-            <button id="sfr_room_leave_btn" class="sum-btn sum-btn-soft">${T('leaveRoom')}</button>
+            <button id="sfr_room_leave_btn" class="sum-btn sum-btn-soft" style="background:#FFF;border:1px solid #E5E7EB;">${T('leaveRoom')}</button>
           </div>
         </div>
       `;
@@ -545,17 +576,14 @@
               </div>
             `).join('')}
           </div>
-          <div class="sum-card sum-row" style="justify-content:space-between;">
-            <div>
-              <div style="font-size:12.5px;font-weight:600;color:#111827;">${T('customColor')}</div>
-              <div style="font-size:10.5px;color:#9CA3AF;margin-top:2px;">点击右侧色块自由修改气泡主色</div>
-            </div>
+          <div class="sfr-sub-box sum-row" style="justify-content:space-between;">
+            <div style="font-size:12px;font-weight:600;color:#111827;">${T('customColor')}</div>
             <div style="display:flex;align-items:center;gap:6px;">
-              <input id="sfr_color_picker" type="color" value="${frTheme.accent}" style="width:28px;height:28px;border:none;border-radius:8px;cursor:pointer;background:transparent;padding:0;">
+              <input id="sfr_color_picker" type="color" value="${frTheme.accent}" style="width:26px;height:26px;border:none;border-radius:8px;cursor:pointer;background:transparent;padding:0;">
               <button id="sfr_color_reset" class="sfr-pill-btn">${T('reset')}</button>
             </div>
           </div>
-          <div class="sum-card sum-col">
+          <div class="sfr-sub-box">
             <div style="font-size:12px;font-weight:600;color:#111827;">🌐 ${T('langTitle')}</div>
             <div class="sfr-lang-row">
               <div class="sfr-lang-btn ${frTheme.lang === 'zh' ? 'active' : ''}" data-lang="zh">简体中文</div>
@@ -570,32 +598,30 @@
     pane.innerHTML = `
       <div class="sfr-wrap">
         ${whisperHTML}
-        <div class="sfr-profile-card">
-          <div class="sfr-banner">${profile.banner ? `<img src="${profile.banner}">` : '777'}</div>
-          <div class="sfr-av-row">
-            <div class="sfr-main-av" id="sfr_avatar_box">${avHTML(profile.avatar, profile.name)}</div>
-            <div class="sfr-act-btns">
-              <button id="sfr_copy_code_btn" class="sfr-pill-btn">${T('copyId')}</button>
-              <button id="sfr_edit_toggle" class="sfr-pill-btn">${T('editProf')}</button>
-            </div>
+        <div class="sfr-banner">${profile.banner ? `<img src="${profile.banner}">` : '777'}</div>
+        <div class="sfr-av-row">
+          <div class="sfr-main-av" id="sfr_avatar_box">${avHTML(profile.avatar, profile.name)}</div>
+          <div class="sfr-act-btns">
+            <button id="sfr_copy_code_btn" class="sfr-pill-btn">${T('copyId')}</button>
+            <button id="sfr_edit_toggle" class="sfr-pill-btn">${T('editProf')}</button>
           </div>
-          <div class="sfr-info">
-            <div class="sfr-name" id="sfr_prof_name"></div>
-            <div class="sfr-handle" id="sfr_prof_id">@${myId}</div>
-            <div class="sfr-bio" id="sfr_prof_bio"></div>
-            <div class="sfr-stats-line">
-              <span><b>${friends.length}</b>好友</span>
-              <span><b>${allChars.length}</b>角色</span>
-              <span><b>${profile.likes || 0}</b>获赞</span>
-            </div>
+        </div>
+        <div class="sfr-info">
+          <div class="sfr-name" id="sfr_prof_name"></div>
+          <div class="sfr-handle" id="sfr_prof_id">@${myId}</div>
+          <div class="sfr-bio" id="sfr_prof_bio"></div>
+          <div class="sfr-stats-line">
+            <span><b>${friends.length}</b>${T('sFriends')}</span>
+            <span><b>${allChars.length}</b>${T('sChars')}</span>
+            <span><b>${profile.likes || 0}</b>${T('sLikes')}</span>
           </div>
-          <div id="sfr_edit_panel" class="sum-col" style="display:${showEditBox ? 'flex' : 'none'};margin-top:9px;padding-top:9px;border-top:1px solid #F3F4F6;">
+          <div id="sfr_edit_panel" class="sfr-sub-box sum-col" style="display:${showEditBox ? 'flex' : 'none'};margin-top:10px;">
             <div class="sum-row">
-              <input id="sfr_edit_name" class="sum-input" placeholder="昵称" value="${profile.name.replace(/"/g, '&quot;')}" style="flex:1;">
-              <button id="sfr_up_av_btn" class="sum-btn sum-btn-soft sum-btn-sm">换头像</button>
-              <button id="sfr_up_bg_btn" class="sum-btn sum-btn-soft sum-btn-sm">换封面</button>
+              <input id="sfr_edit_name" class="sum-input" style="background:#FFF;flex:1;" placeholder="昵称" value="${profile.name.replace(/"/g, '&quot;')}">
+              <button id="sfr_up_av_btn" class="sfr-pill-btn">换头像</button>
+              <button id="sfr_up_bg_btn" class="sfr-pill-btn">换封面</button>
             </div>
-            <input id="sfr_edit_bio" class="sum-input" placeholder="签名..." value="${profile.bio.replace(/"/g, '&quot;')}">
+            <input id="sfr_edit_bio" class="sum-input" style="background:#FFF;" placeholder="签名..." value="${profile.bio.replace(/"/g, '&quot;')}">
             <button id="sfr_edit_save" class="sum-btn sum-btn-full" style="background:var(--sfr-accent,#18181B);">保存名片</button>
             <input id="sfr_file_av" type="file" accept="image/*" style="display:none;">
             <input id="sfr_file_bg" type="file" accept="image/*" style="display:none;">
@@ -605,12 +631,12 @@
         <div class="sfr-friends-sec">
           <div class="sfr-sec-top">
             <span class="sfr-sec-title">${T('friendsTitle')}</span>
-            <span class="sfr-online-pill"><span class="sfr-dot" style="background:${isPeerOnline ? '#10B981' : '#9CA3AF'};"></span><span>${peerStatus}</span></span>
+            <span class="sfr-online-pill"><span class="sfr-dot" style="background:${isPeerOnline ? '#10B981' : '#D1D5DB'};"></span><span>${isPeerOnline ? T('online') : T('offline')}</span></span>
           </div>
           <div id="sfr_friends_row" class="sfr-h-scroll"></div>
-          <div id="sfr_add_panel" class="sum-row" style="display:${showAddBox ? 'flex' : 'none'};margin-top:9px;padding-top:9px;border-top:1px solid #F3F4F6;">
-            <input id="sfr_add_fid" class="sum-input" placeholder="好友码 (sum-xxx)" style="flex:1.2;">
-            <input id="sfr_add_fname" class="sum-input" placeholder="备注名" style="flex:0.8;">
+          <div id="sfr_add_panel" class="sfr-sub-box sum-row" style="display:${showAddBox ? 'flex' : 'none'};margin-top:10px;">
+            <input id="sfr_add_fid" class="sum-input" style="background:#FFF;flex:1.2;" placeholder="好友码 (sum-xxx)">
+            <input id="sfr_add_fname" class="sum-input" style="background:#FFF;flex:0.8;" placeholder="备注名">
             <button id="sfr_add_confirm" class="sum-btn sum-btn-sm" style="background:var(--sfr-accent,#18181B);">添加</button>
           </div>
         </div>
@@ -626,7 +652,7 @@
       </div>
     `;
 
-    // 绑定通用事件
+    // 通用事件
     if (latestWhisper) {
       pane.querySelector('.sfr-whisper-name').textContent = latestWhisper.name;
       pane.querySelector('.sfr-whisper-txt').textContent = latestWhisper.text;
@@ -634,7 +660,7 @@
     }
     doc.getElementById('sfr_prof_name').textContent = profile.name;
     doc.getElementById('sfr_prof_bio').textContent = profile.bio || '';
-    const copyId = () => { try { win.navigator.clipboard.writeText(myId); toast('已复制好友码：' + myId); } catch (e) { toast(myId, 'info'); } };
+    const copyId = () => { try { win.navigator.clipboard.writeText(myId); toast('已复制：' + myId); } catch (e) { toast(myId, 'info'); } };
     doc.getElementById('sfr_copy_code_btn').onclick = copyId;
     doc.getElementById('sfr_prof_id').onclick = copyId;
     doc.getElementById('sfr_edit_toggle').onclick = () => { showEditBox = !showEditBox; refreshFriendsUI(); };
@@ -652,7 +678,6 @@
       saveProfile(); conns.forEach(cn => sendHello(cn)); showEditBox = false; toast('名片已保存'); refreshFriendsUI();
     };
 
-    // 横向好友栏
     const fRow = doc.getElementById('sfr_friends_row');
     friends.forEach(f => {
       const meta = onlineMeta.get(f.id) || { online: false };
@@ -674,15 +699,12 @@
       connectToFriend(fid); showAddBox = false; toast(`已添加：${fname}`); refreshFriendsUI();
     };
 
-    // 4 分栏切换
     pane.querySelectorAll('.sfr-nav-item').forEach(it => { it.onclick = () => { subTab = it.dataset.st; refreshFriendsUI(); }; });
 
-    // 分栏 1：3列竖版 Char 大图列表
     if (subTab === 'chars') {
       const grid = doc.getElementById('sfr_char_grid');
-      if (!allChars.length) {
-        grid.innerHTML = '<div class="sum-muted" style="grid-column:1/-1;">未检测到角色卡</div>';
-      } else {
+      if (!allChars.length) grid.innerHTML = '<div class="sum-muted" style="grid-column:1/-1;">未检测到角色卡</div>';
+      else {
         let bondMap = {};
         try { bondMap = JSON.parse(lsGet('st_toolbox_bond_v1') || '{}'); } catch (e) {}
         allChars.slice(0, 60).forEach((ch, idx) => {
@@ -692,14 +714,7 @@
           const words = (b && b.words) ? b.words : (ch.chat_size ? Math.round(ch.chat_size / 3.2) : 0);
           const card = doc.createElement('div');
           card.className = 'sfr-char-card';
-          card.innerHTML = `
-            <img src="${getCharAvatarUrl(ch.avatar)}" onerror="this.src='${getCharFallbackUrl(ch.avatar)}'">
-            ${isCur ? `<div class="sfr-char-live">ılı ${T('chatting')}</div>` : ''}
-            <div class="sfr-char-grad">
-              <div class="sfr-char-name"></div>
-              <div class="sfr-char-heart">♡ ${fmtHeartCount(words)}</div>
-            </div>
-          `;
+          card.innerHTML = `<img src="${getCharAvatarUrl(ch.avatar)}" onerror="this.src='${getCharFallbackUrl(ch.avatar)}'">${isCur ? `<div class="sfr-char-live">ılı ${T('chatting')}</div>` : ''}<div class="sfr-char-grad"><div class="sfr-char-name"></div><div class="sfr-char-heart">♡ ${fmtHeartCount(words)}</div></div>`;
           card.querySelector('.sfr-char-name').textContent = ch.name;
           card.onclick = () => switchChar(idx);
           grid.appendChild(card);
@@ -710,7 +725,7 @@
       if (!allQuotes.length) qList.innerHTML = '<div class="sum-muted">还没有分享过剧情片段</div>';
       else allQuotes.reverse().forEach(q => {
         const it = doc.createElement('div');
-        it.style.cssText = 'background:#F8F9FA;border-radius:10px;padding:9px 11px;border-left:3px solid var(--sfr-accent,#18181B);font-size:12px;color:#374151;line-height:1.5;';
+        it.style.cssText = 'background:var(--sfr-sub,#F6F7F9);border-radius:12px;padding:10px 12px;border-left:3px solid var(--sfr-accent,#18181B);font-size:12px;color:#374151;line-height:1.5;';
         it.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:10.5px;color:#9CA3AF;margin-bottom:4px;"><span>${q.from === 'me' ? '我' : q.friendName} · ${q.charName || '角色'}</span><span>${q.time || ''}</span></div><div style="white-space:pre-wrap;word-break:break-word;"></div>`;
         it.querySelector('div:last-child').textContent = q.text;
         qList.appendChild(it);
@@ -719,18 +734,14 @@
       doc.getElementById('sfr_room_join_btn').onclick = () => joinPairingRoom(doc.getElementById('sfr_room_code_inp').value);
       doc.getElementById('sfr_room_leave_btn').onclick = () => leavePairingRoom(false);
     } else if (subTab === 'theme') {
-      pane.querySelectorAll('.sfr-swatch').forEach(sw => {
-        sw.onclick = () => { frTheme.preset = sw.dataset.preset; saveTheme(); refreshFriendsUI(); };
-      });
+      pane.querySelectorAll('.sfr-swatch').forEach(sw => { sw.onclick = () => { frTheme.preset = sw.dataset.preset; saveTheme(); refreshFriendsUI(); }; });
       doc.getElementById('sfr_color_picker').oninput = (e) => { frTheme.accent = e.target.value; saveTheme(); };
       doc.getElementById('sfr_color_reset').onclick = () => { frTheme.preset = 'snow'; frTheme.accent = '#18181B'; saveTheme(); refreshFriendsUI(); };
-      pane.querySelectorAll('.sfr-lang-btn').forEach(lb => {
-        lb.onclick = () => { frTheme.lang = lb.dataset.lang; saveTheme(); refreshFriendsUI(); };
-      });
+      pane.querySelectorAll('.sfr-lang-btn').forEach(lb => { lb.onclick = () => { frTheme.lang = lb.dataset.lang; saveTheme(); refreshFriendsUI(); }; });
     }
   }
 
-  // ========== 6. 挂载「好友」标签页到 Sum工具箱 ==========
+  // ========== 6. 挂载「好友」标签页 ==========
   function injectFriendsTab(modal) {
     if (!modal || modal.dataset.sumFriendsInjected === '1') return;
     const seg = modal.querySelector('.sum-head .sum-seg');
