@@ -2011,3 +2011,4 @@
       win.clearInterval(t);
     }
   }, 500);
+})();
