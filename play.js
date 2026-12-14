@@ -1,12 +1,12 @@
 // ==========================================================================
-// 👥💬 【Sum工具箱独立模块：play.js v3.3（支持离线留言自动补发 / 精修iOS极简聊天顶栏 / 更多菜单删好友）】
+// 👥💬 【Sum工具箱独立模块：play.js v3.4（高清头像与封面 / 换头像实时同步刷新 / 离线留言自动补发）】
 // 📌 用法：直接覆盖仓库里的 play.js，提交后在酒馆更新扩展并刷新即可
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_friends_v33) return;
-  win.__st_sum_friends_v33 = true;
+  if (win.__st_sum_friends_v34) return;
+  win.__st_sum_friends_v34 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PROFILE = 'st_sum_friend_profile_v3';
@@ -99,16 +99,27 @@
     }))));
   }
 
-  function compressImage(file, maxW, maxH, quality, cb) {
+  // 高清图片处理（头像居中正方形裁切 320x320，封面 1080x450）
+  function processImage(file, maxW, maxH, quality, squareCrop, cb) {
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
         const cv = doc.createElement('canvas');
-        const scale = Math.min(maxW / img.width, maxH / img.height, 1);
-        cv.width = Math.round(img.width * scale);
-        cv.height = Math.round(img.height * scale);
-        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const ctx = cv.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        if (squareCrop) {
+          const side = Math.min(img.width, img.height);
+          const out = Math.min(maxW, side);
+          cv.width = out; cv.height = out;
+          ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+        } else {
+          const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+          cv.width = Math.round(img.width * scale);
+          cv.height = Math.round(img.height * scale);
+          ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        }
         cb(cv.toDataURL('image/jpeg', quality));
       };
       img.src = reader.result;
@@ -116,7 +127,7 @@
     reader.readAsDataURL(file);
   }
 
-  // ========== 2. PeerJS 真实联机 + 离线补发 + 房间配对 ==========
+  // ========== 2. PeerJS 真实联机 + 实时头像同步 + 离线补发 ==========
   let peer = null, roomHostPeer = null;
   let isPeerOnline = false;
   let currentRoomCode = '';
@@ -149,10 +160,22 @@
 
   function sendHello(conn) {
     if (!conn || !conn.open) return;
-    try { conn.send({ type: 'hello', name: profile.name, bio: profile.bio, avatar: profile.avatar || '', charName: getCurCharName() }); } catch (e) {}
+    try {
+      conn.send({
+        type: 'hello',
+        name: profile.name,
+        bio: profile.bio,
+        avatar: profile.avatar || '',
+        charName: getCurCharName()
+      });
+    } catch (e) {}
   }
 
-  // 上线后自动补发离线留言
+  function sendStatusPing(conn) {
+    if (!conn || !conn.open) return;
+    try { conn.send({ type: 'status', charName: getCurCharName() }); } catch (e) {}
+  }
+
   function flushPendingMsgs(fid, conn) {
     const fr = friends.find(x => x.id === fid);
     if (!fr || !Array.isArray(fr.msgs) || !conn || !conn.open) return;
@@ -193,10 +216,20 @@
       }
       if (data.type === 'hello') {
         if (data.name && fr.name === fr.id) fr.name = data.name;
-        if (data.avatar !== undefined) fr.avatar = data.avatar;
+        if (typeof data.avatar === 'string') {
+          fr.avatar = data.avatar;
+          if (latestWhisper && latestWhisper.fid === fid) latestWhisper.avatar = data.avatar;
+        }
         if (data.bio !== undefined) fr.bio = data.bio;
         onlineMeta.set(fid, { online: true, charName: data.charName || '' });
-        saveFriends(); refreshFriendsUI(); return;
+        saveFriends();
+        refreshFriendsUI();
+        return;
+      }
+      if (data.type === 'status') {
+        onlineMeta.set(fid, { online: true, charName: data.charName || '' });
+        refreshFriendsUI();
+        return;
       }
       if (data.type === 'poke') { toast(`👉 ${data.name || fr.name} 戳了戳你！`, 'info'); return; }
       if (data.type === 'like') {
@@ -293,7 +326,8 @@
   }
   initPeer();
 
-  win.setInterval(() => { if (isPeerOnline) conns.forEach(c => sendHello(c)); }, 15000);
+  // 轻量级状态心跳（只同步当前角色名，不重复传大图）
+  win.setInterval(() => { if (isPeerOnline) conns.forEach(c => sendStatusPing(c)); }, 15000);
 
   // ========== 3. 角色卡读取与切卡 ==========
   function getCharAvatarUrl(av) { return av ? `/thumbnail?type=avatar&file=${encodeURIComponent(av)}` : ''; }
@@ -327,9 +361,9 @@
   }
 
   function ensureFrStyles() {
-    if (doc.getElementById('st_sum_fr_style_v33')) return;
+    if (doc.getElementById('st_sum_fr_style_v34')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_fr_style_v33';
+    st.id = 'st_sum_fr_style_v34';
     st.textContent = `
       #st_sum_modal .sum-pane[data-pane="friends"].active{
         background:var(--sfr-bg,#FFF);
@@ -410,7 +444,6 @@
       .sfr-lang-btn{flex:1;background:#FFF;border:1px solid #E5E7EB;border-radius:9px;padding:7px 0;font-size:11.5px;color:#374151;cursor:pointer;text-align:center;font-weight:500}
       .sfr-lang-btn.active{background:var(--sfr-accent,#18181B);color:#FFF;border-color:var(--sfr-accent,#18181B)}
 
-      /* ===== 精修 iOS / 日系极简聊天页 ===== */
       .sfr-chat-shell{display:flex;flex-direction:column;height:100%;min-height:470px;flex:1;position:relative;background:#F7F8FA}
       .sfr-chat-bar{
         display:grid;grid-template-columns:44px 1fr 44px;align-items:center;
@@ -426,7 +459,6 @@
       .sfr-bar-name{font-size:14px;font-weight:600;color:#111827;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .sfr-bar-status{font-size:10px;color:#9CA3AF;display:flex;align-items:center;gap:4px;margin-top:2px}
 
-      /* 右上角更多下拉菜单 */
       .sfr-menu-pop{
         position:absolute;top:48px;right:12px;width:136px;background:#FFF;
         border:1px solid #E5E7EB;border-radius:12px;padding:5px;
@@ -465,7 +497,7 @@
     const pane = doc.querySelector('#st_sum_modal .sum-pane[data-pane="friends"]');
     if (!pane) return;
 
-    // A. 精修全屏私聊页
+    // A. 私聊页
     if (activeChatFriendId) {
       const fr = friends.find(x => x.id === activeChatFriendId);
       if (!fr) { activeChatFriendId = null; showChatMenu = false; refreshFriendsUI(); return; }
@@ -579,11 +611,8 @@
         const conn = conns.get(fr.id);
         const isOpen = !!(conn && conn.open);
 
-        if (isOpen) {
-          conn.send({ type, text: txt, charName: customChar, time, name: profile.name });
-        } else {
-          connectToFriend(fr.id);
-        }
+        if (isOpen) conn.send({ type, text: txt, charName: customChar, time, name: profile.name });
+        else connectToFriend(fr.id);
 
         if (!Array.isArray(fr.msgs)) fr.msgs = [];
         fr.msgs.push({ from: 'me', type, text: txt, charName: customChar, time, pending: !isOpen });
@@ -745,8 +774,23 @@
     const fAv = doc.getElementById('sfr_file_av'), fBg = doc.getElementById('sfr_file_bg');
     doc.getElementById('sfr_up_av_btn').onclick = () => fAv.click();
     doc.getElementById('sfr_up_bg_btn').onclick = () => fBg.click();
-    fAv.onchange = (e) => { const f = e.target.files?.[0]; if (f) compressImage(f, 128, 128, 0.8, (u) => { profile.avatar = u; saveProfile(); conns.forEach(cn => sendHello(cn)); refreshFriendsUI(); }); };
-    fBg.onchange = (e) => { const f = e.target.files?.[0]; if (f) compressImage(f, 480, 220, 0.78, (u) => { profile.banner = u; saveProfile(); refreshFriendsUI(); }); };
+    fAv.onchange = (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      processImage(f, 320, 320, 0.92, true, (u) => {
+        profile.avatar = u; saveProfile();
+        conns.forEach(cn => sendHello(cn));
+        toast('高清头像已更新并同步给在线好友');
+        refreshFriendsUI();
+      });
+    };
+    fBg.onchange = (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      processImage(f, 1080, 450, 0.90, false, (u) => {
+        profile.banner = u; saveProfile();
+        toast('高清封面已更新');
+        refreshFriendsUI();
+      });
+    };
     doc.getElementById('sfr_edit_save').onclick = () => {
       const n = (doc.getElementById('sfr_edit_name').value || '').trim();
       if (n) profile.name = n;
