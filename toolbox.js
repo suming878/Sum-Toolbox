@@ -2012,12 +2012,12 @@
     }
   }, 500);
 })();
-// ========== Sum工具箱 · 防崩溃抢救补丁 (v1.0) ==========
+// ========== Sum工具箱 · 防崩溃抢救补丁 (v1.1) ==========
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_rescue_patch) return;
-  win.__st_sum_rescue_patch = true;
+  if (win.__st_sum_rescue_patch_v11) return;
+  win.__st_sum_rescue_patch_v11 = true;
 
   const K_RESCUE = 'st_sum_crash_rescue_v1';
   const lsGet = (k) => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
@@ -2030,23 +2030,33 @@
   lsSet('st_toolbox_autovault_v1', '0');
   lsSet('st_toolbox_prevent_reload_v1', '0');
 
-  // 2. 跑字期间每 1.2 秒极轻缓存最新 1 条 AI 回复
+  // 2. 跑字期间每 1 秒双保险缓存最新 1 条 AI 回复（兼容流式输出）
   win.setInterval(() => {
     const stop = doc.getElementById('mes_stop');
     const isGen = stop && win.getComputedStyle(stop).display !== 'none';
     if (!isGen) return;
     const cx = getCtx();
     if (!cx || !Array.isArray(cx.chat) || !cx.chat.length) return;
+
+    let text = '';
     const last = cx.chat[cx.chat.length - 1];
-    if (!last || last.is_user || !last.mes || last.mes.length < 10) return;
+    if (last && !last.is_user && last.mes) text = last.mes;
+
+    // 如果流式输出尚未写入 chat 数组，直接从屏幕最后一楼抓文本
+    const lastDom = doc.querySelector('#chat .mes[is_user="false"]:last-of-type .mes_text');
+    if (lastDom && lastDom.innerText && lastDom.innerText.trim().length > text.length) {
+      text = lastDom.innerText.trim();
+    }
+    if (!text || text.length < 10) return;
+
     lsSet(K_RESCUE, JSON.stringify({
       charName: cx.name2 || '',
-      text: last.mes,
+      text,
       time: new Date().toTimeString().slice(0, 5)
     }));
-  }, 1200);
+  }, 1000);
 
-  // 3. 页面重新加载后，检测上次有没有未保存成功的回复
+  // 3. 弹出顶部抢救条
   function showRescueBar(saved) {
     if (doc.getElementById('st_sum_rescue_bar')) return;
     const bar = doc.createElement('div');
@@ -2079,18 +2089,20 @@
     doc.getElementById('sr_close').onclick = () => { lsDel(K_RESCUE); bar.remove(); };
   }
 
+  // 4. 启动提示 + 检测上次未保存回复
   const checkTimer = win.setInterval(() => {
     const cx = getCtx();
     if (!cx || !Array.isArray(cx.chat) || !cx.chat.length) return;
     win.clearInterval(checkTimer);
+    toast('崩溃抢救补丁 v1.1 已就绪', 'info');
+
     const raw = lsGet(K_RESCUE);
     if (!raw) return;
     try {
       const saved = JSON.parse(raw);
       if (!saved || !saved.text) return lsDel(K_RESCUE);
       const last = cx.chat[cx.chat.length - 1];
-      // 如果最新一楼已经包含这段文字，说明上次保存成功了，直接静默清除缓存
-      if (last && !last.is_user && last.mes && last.mes.slice(0, 40) === saved.text.slice(0, 40)) {
+      if (last && !last.is_user && last.mes && last.mes.slice(0, 35) === saved.text.slice(0, 35)) {
         lsDel(K_RESCUE);
         return;
       }
