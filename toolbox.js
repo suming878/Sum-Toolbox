@@ -2011,12 +2011,12 @@
       win.clearInterval(t);
     }
   }, 500);
-})();// ========== Sum工具箱 · 防崩溃抢救补丁 (v1.2 覆盖空楼+保原格式) ==========
+// ========== Sum工具箱 · 防崩溃抢救补丁 (v1.3 底层事件监听+避开灵动岛) ==========
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_rescue_patch_v12) return;
-  win.__st_sum_rescue_patch_v12 = true;
+  if (win.__st_sum_rescue_patch_v13) return;
+  win.__st_sum_rescue_patch_v13 = true;
 
   const K_RESCUE = 'st_sum_crash_rescue_v1';
   const lsGet = (k) => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
@@ -2028,36 +2028,55 @@
   lsSet('st_toolbox_autovault_v1', '0');
   lsSet('st_toolbox_prevent_reload_v1', '0');
 
-  // 1. 仅抓取后台原始 mes（保留完整换行与正则标签，不再用 innerText 破坏格式）
-  win.setInterval(() => {
-    const stop = doc.getElementById('mes_stop');
-    const isGen = stop && win.getComputedStyle(stop).display !== 'none';
-    if (!isGen) return;
+  let lastSaveTs = 0;
+  function saveDraftText(rawText) {
+    if (!rawText || typeof rawText !== 'string') return;
+    const clean = rawText.trim();
+    if (clean.length < 10 || clean === '...') return;
     const cx = getCtx();
-    if (!cx || !Array.isArray(cx.chat) || !cx.chat.length) return;
-
-    const last = cx.chat[cx.chat.length - 1];
-    if (!last || last.is_user || !last.mes) return;
-    const raw = last.mes.trim();
-    if (raw.length < 10 || raw === '...') return;
-
     lsSet(K_RESCUE, JSON.stringify({
-      charName: cx.name2 || '',
-      text: last.mes,
+      charName: (cx && cx.name2) ? cx.name2 : '',
+      text: rawText,
       time: new Date().toTimeString().slice(0, 5)
     }));
-  }, 1000);
+  }
 
-  // 2. 顶部抢救条（智能覆盖 ... 空楼，不产生重复楼层）
+  // 1. 挂载酒馆底层流式与接收事件（实时抓取原始文本，零延迟）
+  const hookTimer = win.setInterval(() => {
+    const cx = getCtx();
+    if (!cx || !cx.eventSource || !cx.event_types) return;
+    win.clearInterval(hookTimer);
+
+    const es = cx.eventSource, et = cx.event_types;
+    // 流式输出中：每 600ms 存一次最新原文
+    if (et.STREAM_TOKEN_RECEIVED) {
+      es.on(et.STREAM_TOKEN_RECEIVED, (text) => {
+        const now = Date.now();
+        if (now - lastSaveTs < 600) return;
+        lastSaveTs = now;
+        saveDraftText(text);
+      });
+    }
+    // 刚接收完回复、还没来得及写盘前：立刻存一份完整原文
+    const onDone = () => {
+      const c = getCtx();
+      const last = c && Array.isArray(c.chat) ? c.chat[c.chat.length - 1] : null;
+      if (last && !last.is_user && last.mes) saveDraftText(last.mes);
+    };
+    if (et.MESSAGE_RECEIVED) es.on(et.MESSAGE_RECEIVED, onDone);
+    if (et.GENERATION_ENDED) es.on(et.GENERATION_ENDED, onDone);
+  }, 800);
+
+  // 2. 顶部抢救条（下移至 top:64px 避开灵动岛，智能覆盖 ... 空楼）
   function showRescueBar(saved) {
     if (doc.getElementById('st_sum_rescue_bar')) return;
     const bar = doc.createElement('div');
     bar.id = 'st_sum_rescue_bar';
-    bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:999999;background:#18181B;color:#FFF;padding:9px 12px;border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.22);display:flex;align-items:center;gap:8px;max-width:92vw;font-size:12px;font-family:-apple-system,sans-serif;';
+    bar.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:999999;background:#18181B;color:#FFF;padding:10px 14px;border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.28);display:flex;align-items:center;gap:8px;max-width:92vw;font-size:12px;font-family:-apple-system,sans-serif;';
     bar.innerHTML = `
       <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">抢救到 ${saved.time} 未保存回复</span>
-      <button id="sr_restore" style="background:#FFF;color:#111827;border:none;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;flex:none;">补回</button>
-      <button id="sr_copy" style="background:#3F3F46;color:#FFF;border:none;border-radius:8px;padding:4px 9px;font-size:11.5px;cursor:pointer;flex:none;">复制</button>
+      <button id="sr_restore" style="background:#FFF;color:#111827;border:none;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer;flex:none;">补回</button>
+      <button id="sr_copy" style="background:#3F3F46;color:#FFF;border:none;border-radius:8px;padding:5px 10px;font-size:11.5px;cursor:pointer;flex:none;">复制</button>
       <button id="sr_close" style="background:transparent;color:#A1A1AA;border:none;font-size:14px;cursor:pointer;padding:0 3px;flex:none;">✕</button>
     `;
     doc.body.appendChild(bar);
@@ -2068,7 +2087,6 @@
 
       const last = cx.chat[cx.chat.length - 1];
       const lastTxt = (last && last.mes ? last.mes.trim() : '');
-      // 如果最后一楼是 AI 的空楼 / "..." 占位楼 / 残缺前缀，直接覆盖它，不新增重复楼
       if (last && !last.is_user && (!lastTxt || lastTxt === '...' || saved.text.startsWith(lastTxt))) {
         last.mes = saved.text;
         last.swipes = [saved.text];
@@ -2106,7 +2124,7 @@
     const cx = getCtx();
     if (!cx || !Array.isArray(cx.chat) || !cx.chat.length) return;
     win.clearInterval(checkTimer);
-    toast('崩溃抢救补丁 v1.2 已就绪', 'info');
+    toast('崩溃抢救补丁 v1.3 已就绪', 'info');
 
     const raw = lsGet(K_RESCUE);
     if (!raw) return;
