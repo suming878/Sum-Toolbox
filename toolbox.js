@@ -2012,3 +2012,89 @@
     }
   }, 500);
 })();
+// ========== Sum工具箱 · 防崩溃抢救补丁 (v1.0) ==========
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_rescue_patch) return;
+  win.__st_sum_rescue_patch = true;
+
+  const K_RESCUE = 'st_sum_crash_rescue_v1';
+  const lsGet = (k) => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { win.localStorage.setItem(k, v); } catch (e) {} };
+  const lsDel = (k) => { try { win.localStorage.removeItem(k); } catch (e) {} };
+  const getCtx = () => (win.SillyTavern && typeof win.SillyTavern.getContext === 'function') ? win.SillyTavern.getContext() : null;
+  const toast = (m, t = 'success') => (win.toastr && win.toastr[t]) ? win.toastr[t](m, '崩溃抢救') : win.alert(m);
+
+  // 1. 强制关掉自动保险箱和防误刷新，避免保存瞬间内存翻倍
+  lsSet('st_toolbox_autovault_v1', '0');
+  lsSet('st_toolbox_prevent_reload_v1', '0');
+
+  // 2. 跑字期间每 1.2 秒极轻缓存最新 1 条 AI 回复
+  win.setInterval(() => {
+    const stop = doc.getElementById('mes_stop');
+    const isGen = stop && win.getComputedStyle(stop).display !== 'none';
+    if (!isGen) return;
+    const cx = getCtx();
+    if (!cx || !Array.isArray(cx.chat) || !cx.chat.length) return;
+    const last = cx.chat[cx.chat.length - 1];
+    if (!last || last.is_user || !last.mes || last.mes.length < 10) return;
+    lsSet(K_RESCUE, JSON.stringify({
+      charName: cx.name2 || '',
+      text: last.mes,
+      time: new Date().toTimeString().slice(0, 5)
+    }));
+  }, 1200);
+
+  // 3. 页面重新加载后，检测上次有没有未保存成功的回复
+  function showRescueBar(saved) {
+    if (doc.getElementById('st_sum_rescue_bar')) return;
+    const bar = doc.createElement('div');
+    bar.id = 'st_sum_rescue_bar';
+    bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:999999;background:#18181B;color:#FFF;padding:9px 12px;border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.22);display:flex;align-items:center;gap:8px;max-width:92vw;font-size:12px;font-family:-apple-system,sans-serif;';
+    bar.innerHTML = `
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">抢救到 ${saved.time} 未保存回复</span>
+      <button id="sr_restore" style="background:#FFF;color:#111827;border:none;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;flex:none;">补回</button>
+      <button id="sr_copy" style="background:#3F3F46;color:#FFF;border:none;border-radius:8px;padding:4px 9px;font-size:11.5px;cursor:pointer;flex:none;">复制</button>
+      <button id="sr_close" style="background:transparent;color:#A1A1AA;border:none;font-size:14px;cursor:pointer;padding:0 3px;flex:none;">✕</button>
+    `;
+    doc.body.appendChild(bar);
+
+    doc.getElementById('sr_restore').onclick = async () => {
+      const cx = getCtx();
+      if (!cx || !Array.isArray(cx.chat)) return toast('请先进入对应角色聊天', 'warning');
+      cx.chat.push({ name: cx.name2 || saved.charName || 'Char', is_user: false, is_system: false, send_date: new Date().toLocaleString(), mes: saved.text });
+      lsDel(K_RESCUE);
+      bar.remove();
+      try {
+        await cx.saveChat();
+        if (cx.reloadCurrentChat) await cx.reloadCurrentChat();
+        toast('已补回刚才刷没的回复！');
+      } catch (e) { toast('已塞入末尾，请手动点一下保存', 'info'); }
+    };
+    doc.getElementById('sr_copy').onclick = () => {
+      try { win.navigator.clipboard.writeText(saved.text); toast('已复制到剪贴板'); }
+      catch (e) { win.prompt('请手动全选复制：', saved.text); }
+    };
+    doc.getElementById('sr_close').onclick = () => { lsDel(K_RESCUE); bar.remove(); };
+  }
+
+  const checkTimer = win.setInterval(() => {
+    const cx = getCtx();
+    if (!cx || !Array.isArray(cx.chat) || !cx.chat.length) return;
+    win.clearInterval(checkTimer);
+    const raw = lsGet(K_RESCUE);
+    if (!raw) return;
+    try {
+      const saved = JSON.parse(raw);
+      if (!saved || !saved.text) return lsDel(K_RESCUE);
+      const last = cx.chat[cx.chat.length - 1];
+      // 如果最新一楼已经包含这段文字，说明上次保存成功了，直接静默清除缓存
+      if (last && !last.is_user && last.mes && last.mes.slice(0, 40) === saved.text.slice(0, 40)) {
+        lsDel(K_RESCUE);
+        return;
+      }
+      if (!saved.charName || saved.charName === cx.name2) showRescueBar(saved);
+    } catch (e) { lsDel(K_RESCUE); }
+  }, 1500);
+})();
