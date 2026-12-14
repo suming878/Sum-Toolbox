@@ -1,12 +1,12 @@
 // ==========================================================================
-// 👥💬 【Sum工具箱独立模块：play.js v2.0（真实好友联机列表 + 实时私聊 + 分享酒馆楼层）】
+// 👥💬 【Sum工具箱独立模块：play.js v2.1（修复好友页空白 / 真实好友联机 + 实时私聊 + 分享楼层）】
 // 📌 用法：直接覆盖你插件仓库里的 play.js 即可（无需修改 index.js）！
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_friends_v2) return;
-  win.__st_sum_friends_v2 = true;
+  if (win.__st_sum_friends_v21) return;
+  win.__st_sum_friends_v21 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_MY_NAME = 'st_sum_friend_myname_v1';
@@ -78,7 +78,6 @@
     conn.on('open', () => {
       conns.set(fid, conn);
       onlineMeta.set(fid, { online: true, charName: '' });
-      // 发送握手打招呼
       conn.send({ type: 'hello', name: myName, charName: getCurCharName() });
       refreshFriendsUI();
     });
@@ -86,7 +85,6 @@
     conn.on('data', (data) => {
       if (!data || typeof data !== 'object') return;
       let fr = friends.find(x => x.id === fid);
-      // 如果收到陌生人消息，自动加进好友列表
       if (!fr) {
         fr = { id: fid, name: data.name || fid, unread: 0, msgs: [] };
         friends.unshift(fr);
@@ -150,7 +148,7 @@
     loadPeerJS(() => {
       try {
         peer = new win.Peer(myId);
-        peer.on('open', (id) => {
+        peer.on('open', () => {
           isPeerOnline = true;
           peerStatus = '已连线';
           friends.forEach(f => connectToFriend(f.id));
@@ -416,7 +414,7 @@
   function injectFriendsTab(modal) {
     if (!modal || modal.dataset.sumFriendsInjected === '1') return;
     const seg = modal.querySelector('.sum-head .sum-seg');
-    const body = modal.querySelector('.sum-body');
+    const body = Array.from(modal.children).find(el => el.classList.contains('sum-body'));
     if (!seg || !body) return;
     modal.dataset.sumFriendsInjected = '1';
 
