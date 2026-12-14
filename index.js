@@ -1,9 +1,9 @@
-// 酒馆助手 - Sum工具箱 v11.5（自定义输入符号条 / 原生世界书自动置顶直开 / 全角色羁绊排行 / 悬浮球 / 分类正则）
+// 酒馆助手 - Sum工具箱 v11.7（活跃在线时长+7日柱状图+今日陪伴排行 / 纯文字极速模式 / 完整保留v11.6全部功能）
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_toolbox_v115) return;
-  win.__st_sum_toolbox_v115 = true;
+  if (win.__st_sum_toolbox_v117) return;
+  win.__st_sum_toolbox_v117 = true;
 
   const K = {
     DRAFT: 'st_toolbox_draft_v1',
@@ -20,11 +20,16 @@
     BAL_CACHE: 'st_toolbox_balance_cache_v1',
     FLOAT_SHOW: 'st_toolbox_float_show_v1',
     FLOAT_POS: 'st_toolbox_float_pos_v1',
+    FLOAT_STYLE: 'st_toolbox_float_style_v1',
+    FLOAT_IMG: 'st_toolbox_float_img_v1',
     RECENT_CHARS: 'st_toolbox_recent_chars_v1',
     CSS_THEMES: 'st_toolbox_css_themes_v1',
     ACTIVE_THEME: 'st_toolbox_active_theme_v1',
     NATIVE_CSS_BAK: 'st_toolbox_native_css_bak_v1',
     ONLINE_TIME: 'st_toolbox_online_v1',
+    ONLINE_HIST: 'st_toolbox_online_hist_v1',
+    ONLINE_REMIND: 'st_toolbox_online_remind_v1',
+    TEXT_ONLY: 'st_toolbox_text_only_v1',
     BOND_MAP: 'st_toolbox_bond_v1',
     SYM_BAR: 'st_toolbox_sym_bar_v1',
     SYM_LIST: 'st_toolbox_sym_list_v1'
@@ -40,6 +45,10 @@
   }
   function getCtx() { return (win.SillyTavern && typeof win.SillyTavern.getContext === 'function') ? win.SillyTavern.getContext() : null; }
   function todayStr() { return new Date().toISOString().slice(0, 10); }
+  function dateStrOffset(daysAgo) {
+    const d = new Date(Date.now() - daysAgo * 86400000);
+    return d.toISOString().slice(0, 10);
+  }
   function setNativeVal(el, val) {
     if (!el) return;
     el.value = val;
@@ -60,30 +69,133 @@
   let noAutoScroll = lsGet(K.NO_SCROLL) === '1';
   let selectMask = lsGet(K.MASK_SEL) === '1';
   let floatBallOn = lsGet(K.FLOAT_SHOW) !== '0';
+  let floatBallStyle = lsGet(K.FLOAT_STYLE) || 'ear';
   let symBarOn = lsGet(K.SYM_BAR) !== '0';
+  let onlineRemindOn = lsGet(K.ONLINE_REMIND) !== '0';
+  let textOnlyOn = lsGet(K.TEXT_ONLY) === '1';
   let maskStyle = lsGet(K.MASK_STYLE) || 'blur';
   let lastTab = 'quick';
   let lastRegexTab = 'global';
   let lastAutoSelectedWbKey = '';
+  let lastBallAvatar = '';
   let wakeLock = null, hbTimer = null, pruneTimer = null, savedRange = null;
   let userLockScrollTop = null, isScrollingUp = false;
 
-  // ========== 0. 今日在线时长 ==========
-  function loadOnlineSec() {
-    try { const d = JSON.parse(lsGet(K.ONLINE_TIME) || '{}'); return d.date === todayStr() ? (Number(d.sec) || 0) : 0; } catch (e) { return 0; }
+  // ========== 0. 活跃在线时长 + 7日统计 + 今日角色陪伴 + 轻提醒 ==========
+  let lastActiveTs = Date.now();
+  let sessionActiveSec = 0;
+  let reminded2h = false;
+  let remindedNightDate = '';
+
+  const markActive = () => { lastActiveTs = Date.now(); };
+  ['touchstart', 'mousedown', 'keydown', 'wheel'].forEach(ev => {
+    doc.addEventListener(ev, markActive, { passive: true });
+  });
+
+  function loadOnlineHist() {
+    try { return JSON.parse(lsGet(K.ONLINE_HIST) || '{}'); } catch (e) { return {}; }
+  }
+  function saveOnlineHist(hist) {
+    const keys = Object.keys(hist).sort();
+    if (keys.length > 35) keys.slice(0, keys.length - 35).forEach(k => delete hist[k]);
+    lsSet(K.ONLINE_HIST, JSON.stringify(hist));
+  }
+  function getTodaySec() {
+    const t = todayStr(), hist = loadOnlineHist();
+    if (hist[t] && typeof hist[t].sec === 'number') return hist[t].sec;
+    try {
+      const old = JSON.parse(lsGet(K.ONLINE_TIME) || '{}');
+      return old.date === t ? (Number(old.sec) || 0) : 0;
+    } catch (e) { return 0; }
   }
   function fmtDuration(sec) {
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
     return h > 0 ? `${h}h ${m}m` : `${m}m`;
   }
-  let todayOnlineSec = loadOnlineSec();
+  function fmtShortMin(sec) {
+    const m = Math.round(sec / 60);
+    return m >= 60 ? `${(m / 60).toFixed(1)}h` : `${m}m`;
+  }
+
+  let todayOnlineSec = getTodaySec();
   win.setInterval(() => {
     if (doc.visibilityState !== 'visible') return;
-    todayOnlineSec = Math.max(todayOnlineSec, loadOnlineSec()) + 5;
-    lsSet(K.ONLINE_TIME, JSON.stringify({ date: todayStr(), sec: todayOnlineSec }));
+    const stopBtn = doc.getElementById('mes_stop');
+    const isGenerating = stopBtn && win.getComputedStyle(stopBtn).display !== 'none';
+    const isRecentlyActive = (Date.now() - lastActiveTs) < 120000;
+    if (!isRecentlyActive && !isGenerating) return;
+
+    const t = todayStr(), hist = loadOnlineHist();
+    if (!hist[t]) hist[t] = { sec: todayOnlineSec, chars: {} };
+    hist[t].sec = Math.max(hist[t].sec || 0, todayOnlineSec) + 5;
+    todayOnlineSec = hist[t].sec;
+    sessionActiveSec += 5;
+
+    const c = getCtx();
+    const ch = (c && c.characterId !== undefined && Array.isArray(c.characters)) ? c.characters[c.characterId] : null;
+    if (ch && ch.avatar) {
+      if (!hist[t].chars) hist[t].chars = {};
+      if (!hist[t].chars[ch.avatar]) hist[t].chars[ch.avatar] = { name: ch.name || '角色', sec: 0 };
+      hist[t].chars[ch.avatar].name = ch.name || hist[t].chars[ch.avatar].name;
+      hist[t].chars[ch.avatar].sec += 5;
+    }
+    saveOnlineHist(hist);
+    lsSet(K.ONLINE_TIME, JSON.stringify({ date: t, sec: todayOnlineSec }));
+
     const el = doc.getElementById('sum_online_badge');
-    if (el) el.textContent = `今日 ${fmtDuration(todayOnlineSec)}`;
+    if (el) el.textContent = `今日 ${fmtDuration(todayOnlineSec)} ▾`;
+
+    if (onlineRemindOn) {
+      if (!reminded2h && sessionActiveSec >= 7200) {
+        reminded2h = true;
+        toast('已连续游玩 2 小时，记得歇歇眼睛哦', 'info');
+      }
+      const hr = new Date().getHours();
+      if (hr >= 1 && hr < 5 && remindedNightDate !== t) {
+        remindedNightDate = t;
+        toast('夜深了，早点休息哦', 'info');
+      }
+    }
   }, 5000);
+
+  function getOnlineSummary() {
+    const hist = loadOnlineHist();
+    const days7 = [];
+    for (let i = 6; i >= 0; i--) {
+      const ds = dateStrOffset(i);
+      days7.push({ date: ds, label: i === 0 ? '今日' : ds.slice(5).replace('-', '/'), sec: hist[ds]?.sec || 0, isToday: i === 0 });
+    }
+    let totalSec = 0;
+    Object.values(hist).forEach(v => { totalSec += (v?.sec || 0); });
+    let streak = 0;
+    for (let i = 0; i < 365; i++) {
+      const ds = dateStrOffset(i);
+      if ((hist[ds]?.sec || 0) > 0) streak++;
+      else if (i > 0) break;
+    }
+    const tChars = hist[todayStr()]?.chars || {};
+    const todayRank = Object.keys(tChars).map(av => ({
+      avatar: av, name: tChars[av].name || av, sec: tChars[av].sec || 0
+    })).filter(x => x.sec > 0).sort((a, b) => b.sec - a.sec);
+    return { days7, totalSec, streak, todayRank };
+  }
+
+  // ========== 0.5 纯文字极速模式 ==========
+  function applyTextOnlyCSS(on) {
+    const id = 'st_sum_text_only_css';
+    const ex = doc.getElementById(id);
+    if (on) {
+      if (ex) return;
+      const st = doc.createElement('style'); st.id = id;
+      st.textContent = `
+        #bg1, #bg_custom, #bg_menu_content { background-image: none !important; background-color: #F8F9FA !important; }
+        #chat .mes .mesAvatarWrapper, #chat .mes .avatar, #chat .mes img, #chat .mes video, #chat .mes picture { display: none !important; }
+        #chat .mes .mes_block { margin-left: 0 !important; padding-left: 4px !important; width: 100% !important; }
+      `;
+      doc.head.appendChild(st);
+    } else if (ex) ex.remove();
+  }
+  applyTextOnlyCSS(textOnlyOn);
 
   // ========== 1. 自定义输入框快捷符号条 ==========
   function parseSymItems() {
@@ -476,8 +588,12 @@
     const list = loadRecentChars().filter(x => x.avatar !== ch.avatar && x.name !== ch.name);
     list.unshift({ id: Number(c.characterId), name: ch.name, avatar: ch.avatar || '' });
     lsSet(K.RECENT_CHARS, JSON.stringify(list.slice(0, 8)));
+    if (floatBallStyle === 'avatar' && ch.avatar !== lastBallAvatar) {
+      lastBallAvatar = ch.avatar;
+      renderFloatBallContent();
+    }
   }
-  win.setInterval(recordCurrentChar, 4000);
+  win.setInterval(recordCurrentChar, 3000);
 
   async function switchChar(idx, avatar) {
     const c = getCtx(); if (!c) return toast('未获取到上下文', 'error');
@@ -491,11 +607,11 @@
       if (typeof c.selectCharacterById === 'function') {
         await c.selectCharacterById(String(tIdx));
         recordCurrentChar();
-        win.setTimeout(() => pinBoundWorldbookInNativeUI(true), 450);
+        win.setTimeout(() => { pinBoundWorldbookInNativeUI(true); renderFloatBallContent(); }, 450);
         toast(`已切换角色：${c.characters[tIdx]?.name || ''}`); return true;
       }
       const card = doc.querySelector(`.character_select[chid="${tIdx}"], .character_select[data-chid="${tIdx}"]`);
-      if (card) { card.click(); win.setTimeout(() => { recordCurrentChar(); pinBoundWorldbookInNativeUI(true); }, 450); toast('已切换角色'); return true; }
+      if (card) { card.click(); win.setTimeout(() => { recordCurrentChar(); pinBoundWorldbookInNativeUI(true); renderFloatBallContent(); }, 450); toast('已切换角色'); return true; }
       toast('不支持直接切卡', 'warning'); return false;
     } catch (e) { toast('切卡失败', 'error'); return false; }
   }
@@ -711,26 +827,35 @@
     }, 800);
   })();
 
-  // ========== 8. 样式 + 悬浮球 ==========
+  // ========== 8. 样式 + 4种高颜值悬浮球 ==========
   function ensureStyles() {
-    if (doc.getElementById('st_sum_tb_style_v115')) return;
-    const s = doc.createElement('style'); s.id = 'st_sum_tb_style_v115';
+    if (doc.getElementById('st_sum_tb_style_v117')) return;
+    const s = doc.createElement('style'); s.id = 'st_sum_tb_style_v117';
     s.textContent = `
       #st_sum_sym_bar{display:flex;align-items:center;gap:6px;padding:4px 8px 6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
       #st_sum_sym_bar::-webkit-scrollbar{display:none}
       .sum-sym-btn{flex:none;background:rgba(244,245,247,.82);color:#374151;border:1px solid rgba(209,213,219,.85);border-radius:99px;padding:3px 10px;font-size:11.5px;font-weight:500;cursor:pointer;line-height:1.4;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
       .sum-sym-btn:active{background:#E5E7EB}
-      #st_sum_float_ball{position:fixed;z-index:99990;width:38px;height:38px;border-radius:50%;background:rgba(244,245,247,.74);border:1px solid rgba(209,213,219,.88);box-shadow:0 4px 14px rgba(17,24,39,.14);display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;transition:transform .15s}
+      #st_sum_float_ball{position:fixed;z-index:99990;display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;transition:transform .16s,opacity .25s,left .22s ease;opacity:.76}
+      #st_sum_float_ball:hover,#st_sum_float_ball:active{opacity:1}
       #st_sum_float_ball:active{transform:scale(.92)}
-      #st_sum_float_ball .sum-ball-dot{width:12px;height:12px;border-radius:50%;background:rgba(107,114,128,.78);box-shadow:0 0 0 3px rgba(255,255,255,.88);pointer-events:none}
+      #st_sum_float_ball.fb-ear{width:30px;height:46px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.92);box-shadow:0 4px 16px rgba(17,24,39,.14),inset 0 1px 1px rgba(255,255,255,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:15px}
+      #st_sum_float_ball.fb-ear.snap-r{border-radius:16px 0 0 16px;border-right:none}
+      #st_sum_float_ball.fb-ear.snap-l{border-radius:0 16px 16px 0;border-left:none}
+      #st_sum_float_ball.fb-star{width:40px;height:40px;border-radius:50%;background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(241,243,246,.72));border:1px solid rgba(255,255,255,.95);box-shadow:0 6px 18px rgba(17,24,39,.14),inset 0 1px 2px rgba(255,255,255,1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+      #st_sum_float_ball.fb-avatar,#st_sum_float_ball.fb-img{width:42px;height:42px;border-radius:50%;background:#FFF;border:2px solid rgba(255,255,255,.96);box-shadow:0 6px 18px rgba(17,24,39,.18);overflow:hidden;opacity:.92}
+      #st_sum_float_ball img{width:100%;height:100%;object-fit:cover;pointer-events:none;display:block}
+      #st_sum_float_ball svg{pointer-events:none}
+
       #st_sum_overlay{position:fixed;inset:0;background:rgba(17,24,39,.34);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
-      #st_sum_modal{background:#F4F5F7;color:#111827;width:100%;max-width:394px;height:78vh;max-height:665px;border-radius:20px;box-shadow:0 20px 50px rgba(17,24,39,.16);display:flex;flex-direction:column;overflow:hidden}
+      #st_sum_modal{position:relative;background:#F4F5F7;color:#111827;width:100%;max-width:394px;height:78vh;max-height:665px;border-radius:20px;box-shadow:0 20px 50px rgba(17,24,39,.16);display:flex;flex-direction:column;overflow:hidden}
       #st_sum_modal *{box-sizing:border-box}
       .sum-head{background:#FFF;padding:14px 14px 12px;border-bottom:1px solid #ECEEF2;flex:none}
       .sum-head-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:11px;padding:0 2px}
       .sum-title-wrap{display:flex;align-items:center;gap:8px}
       .sum-title{font-size:15.5px;font-weight:600;color:#111827}
-      .sum-online-tag{font-size:11px;color:#6B7280;background:#F3F4F6;padding:2px 8px;border-radius:99px;font-weight:500}
+      .sum-online-tag{font-size:11px;color:#374151;background:#F3F4F6;padding:3px 9px;border-radius:99px;font-weight:500;cursor:pointer;border:1px solid #E5E7EB;transition:background .15s}
+      .sum-online-tag:active{background:#E5E7EB}
       .sum-close{background:#F3F4F6;color:#6B7280;border:none;width:26px;height:26px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:50%}
       .sum-seg{display:flex;background:#F1F2F5;border-radius:10px;padding:3px;gap:2px}
       .sum-tab,.sum-subtab{flex:1;text-align:center;padding:6px 0;border-radius:8px;font-size:12px;color:#6B7280;font-weight:500;cursor:pointer;transition:all .16s}
@@ -738,6 +863,19 @@
       .sum-subtab{padding:4px 0;font-size:11.5px}
       .sum-body{flex:1;overflow-y:auto;padding:13px;-webkit-overflow-scrolling:touch}
       .sum-pane{display:none;flex-direction:column;gap:13px}.sum-pane.active{display:flex}
+
+      /* 屏幕时间专属子面板 */
+      #sum_time_sheet{position:absolute;inset:0;background:#F4F5F7;z-index:20;display:none;flex-direction:column;overflow:hidden}
+      #sum_time_sheet.open{display:flex}
+      .sum-chart-wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;height:112px;padding:14px 6px 4px}
+      .sum-bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end}
+      .sum-bar-val{font-size:9.5px;color:#9CA3AF;height:12px;line-height:12px}
+      .sum-bar-track{width:14px;flex:1;display:flex;align-items:flex-end;justify-content:center;background:#F3F4F6;border-radius:99px;overflow:hidden}
+      .sum-bar-fill{width:100%;background:#D1D5DB;border-radius:99px;transition:height .3s ease;min-height:3px}
+      .sum-bar-fill.today{background:#18181B}
+      .sum-bar-lbl{font-size:10px;color:#6B7280}
+      .sum-bar-lbl.today{color:#111827;font-weight:600}
+
       .sum-sec-head{font-size:11.5px;color:#6B7280;font-weight:500;margin:0 0 6px 4px;display:flex;justify-content:space-between;align-items:center;gap:6px}
       .sum-card{background:#FFF;border-radius:14px;padding:13px;box-shadow:0 1px 2px rgba(17,24,39,.03)}
       .sum-list{background:#FFF;border-radius:14px;padding:0 13px;box-shadow:0 1px 2px rgba(17,24,39,.03)}
@@ -800,41 +938,95 @@
     doc.head.appendChild(s);
   }
 
+  const STAR_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg>`;
+
+  function renderFloatBallContent() {
+    const ball = doc.getElementById('st_sum_float_ball');
+    if (!ball) return;
+    ball.classList.remove('fb-ear', 'fb-star', 'fb-avatar', 'fb-img');
+    ball.classList.add(`fb-${floatBallStyle}`);
+
+    if (floatBallStyle === 'avatar') {
+      const c = getCtx();
+      const ch = (c && c.characterId !== undefined && Array.isArray(c.characters)) ? c.characters[c.characterId] : null;
+      if (ch && ch.avatar) {
+        ball.innerHTML = `<img src="${getCharAvatarUrl(ch.avatar)}" onerror="this.src='${getCharFallbackUrl(ch.avatar)}'">`;
+        return;
+      }
+      ball.innerHTML = STAR_SVG;
+      return;
+    }
+    if (floatBallStyle === 'img') {
+      const dataUrl = lsGet(K.FLOAT_IMG);
+      if (dataUrl) { ball.innerHTML = `<img src="${dataUrl}">`; return; }
+      ball.innerHTML = STAR_SVG;
+      return;
+    }
+    ball.innerHTML = STAR_SVG;
+  }
+
+  function snapFloatBall(ball) {
+    if (!ball) return;
+    ball.classList.remove('snap-l', 'snap-r');
+    const mid = win.innerWidth / 2;
+    const isRight = (ball.offsetLeft + ball.offsetWidth / 2) >= mid;
+    if (floatBallStyle === 'ear') {
+      ball.style.left = isRight ? `${win.innerWidth - 30}px` : '0px';
+      ball.classList.add(isRight ? 'snap-r' : 'snap-l');
+    } else {
+      ball.style.left = isRight ? `${win.innerWidth - ball.offsetWidth - 10}px` : '10px';
+    }
+    lsSet(K.FLOAT_POS, JSON.stringify({ left: ball.offsetLeft, top: ball.offsetTop }));
+  }
+
   function createOrUpdateFloatBall() {
     ensureStyles();
     let ball = doc.getElementById('st_sum_float_ball');
     if (!floatBallOn) { if (ball) ball.remove(); return; }
-    if (ball) return;
-    ball = doc.createElement('div'); ball.id = 'st_sum_float_ball'; ball.title = 'Sum工具箱';
-    ball.innerHTML = `<div class="sum-ball-dot"></div>`;
-    let pos = { left: win.innerWidth - 54, top: Math.round(win.innerHeight * 0.62) };
+    if (ball) { renderFloatBallContent(); snapFloatBall(ball); return; }
+
+    ball = doc.createElement('div');
+    ball.id = 'st_sum_float_ball';
+    ball.title = 'Sum工具箱';
+    doc.body.appendChild(ball);
+    renderFloatBallContent();
+
+    let pos = { left: win.innerWidth - 30, top: Math.round(win.innerHeight * 0.58) };
     try {
       const sv = JSON.parse(lsGet(K.FLOAT_POS) || 'null');
       if (sv && typeof sv.left === 'number') {
-        pos.left = Math.min(Math.max(8, sv.left), win.innerWidth - 46);
-        pos.top = Math.min(Math.max(8, sv.top), win.innerHeight - 46);
+        pos.left = Math.min(Math.max(0, sv.left), win.innerWidth - 30);
+        pos.top = Math.min(Math.max(20, sv.top), win.innerHeight - 56);
       }
     } catch (e) {}
-    ball.style.left = `${pos.left}px`; ball.style.top = `${pos.top}px`;
+    ball.style.left = `${pos.left}px`;
+    ball.style.top = `${pos.top}px`;
+    snapFloatBall(ball);
+
     let drag = false, moved = false, sx = 0, sy = 0, ol = 0, ot = 0;
-    const down = e => { const p = e.touches ? e.touches[0] : e; drag = true; moved = false; sx = p.clientX; sy = p.clientY; ol = ball.offsetLeft; ot = ball.offsetTop; };
+    const down = e => {
+      const p = e.touches ? e.touches[0] : e;
+      drag = true; moved = false; sx = p.clientX; sy = p.clientY; ol = ball.offsetLeft; ot = ball.offsetTop;
+      ball.style.transition = 'none';
+    };
     const move = e => {
       if (!drag) return;
       const p = e.touches ? e.touches[0] : e, dx = p.clientX - sx, dy = p.clientY - sy;
       if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
       if (!moved) return;
       if (e.cancelable) e.preventDefault();
-      ball.style.left = `${Math.min(Math.max(6, ol + dx), win.innerWidth - 44)}px`;
-      ball.style.top = `${Math.min(Math.max(6, ot + dy), win.innerHeight - 44)}px`;
+      ball.classList.remove('snap-l', 'snap-r');
+      ball.style.left = `${Math.min(Math.max(0, ol + dx), win.innerWidth - ball.offsetWidth)}px`;
+      ball.style.top = `${Math.min(Math.max(12, ot + dy), win.innerHeight - ball.offsetHeight - 12)}px`;
     };
     const up = () => {
       if (!drag) return; drag = false;
-      if (moved) lsSet(K.FLOAT_POS, JSON.stringify({ left: ball.offsetLeft, top: ball.offsetTop }));
+      ball.style.transition = 'transform .16s,opacity .25s,left .22s ease';
+      if (moved) snapFloatBall(ball);
       else openModal();
     };
     ball.addEventListener('mousedown', down); win.addEventListener('mousemove', move); win.addEventListener('mouseup', up);
     ball.addEventListener('touchstart', down, { passive: true }); win.addEventListener('touchmove', move, { passive: false }); win.addEventListener('touchend', up);
-    doc.body.appendChild(ball);
   }
 
   function hiddenStatusText() {
@@ -860,6 +1052,10 @@
       { id: 'blur', n: '雾面柔焦' }, { id: 'frost', n: '强力磨砂' },
       { id: 'pill', n: '极简灰块' }, { id: 'tape', n: '涂改纸带' }, { id: 'mosaic', n: '浅灰像素' }
     ];
+    const ballOpts = [
+      { id: 'ear', n: '磨砂小耳朵' }, { id: 'avatar', n: '当前角色头像' },
+      { id: 'star', n: '星芒玻璃球' }, { id: 'img', n: '自定义图片' }
+    ];
 
     const ov = doc.createElement('div'); ov.id = 'st_sum_overlay';
     ov.innerHTML = `
@@ -868,7 +1064,7 @@
           <div class="sum-head-top">
             <div class="sum-title-wrap">
               <span class="sum-title">Sum工具箱</span>
-              <span id="sum_online_badge" class="sum-online-tag">今日 ${fmtDuration(todayOnlineSec)}</span>
+              <span id="sum_online_badge" class="sum-online-tag" title="点击查看时长详情">今日 ${fmtDuration(todayOnlineSec)} ▾</span>
             </div>
             <button class="sum-close" id="sum_close">✕</button>
           </div>
@@ -880,6 +1076,18 @@
             <div class="sum-tab ${lastTab === 'backup' ? 'active' : ''}" data-tab="backup">备份</div>
           </div>
         </div>
+
+        <!-- 屏幕时间专属子面板 -->
+        <div id="sum_time_sheet">
+          <div class="sum-head" style="padding-bottom:14px;">
+            <div class="sum-head-top" style="margin-bottom:0;">
+              <span class="sum-title">在线时长统计</span>
+              <button class="sum-btn sum-btn-soft sum-btn-sm" id="sum_time_back">返回</button>
+            </div>
+          </div>
+          <div class="sum-body" id="sum_time_body"></div>
+        </div>
+
         <div class="sum-body">
           <!-- 1. 快捷 -->
           <div class="sum-pane ${lastTab === 'quick' ? 'active' : ''}" data-pane="quick">
@@ -1022,9 +1230,25 @@
           <!-- 4. 守护 -->
           <div class="sum-pane ${lastTab === 'guard' ? 'active' : ''}" data-pane="guard">
             <div>
-              <div class="sum-sec-head"><span>后台守护与外观</span></div>
+              <div class="sum-sec-head">
+                <span>悬浮球外观（自动吸边半隐）</span>
+                <div id="kr_float_pill" class="sum-switch ${floatBallOn ? 'on' : ''}"></div>
+              </div>
+              <div class="sum-card sum-col">
+                <div class="sum-chips" id="kr_ball_style_chips">
+                  ${ballOpts.map(s => `<span class="sum-chip ${floatBallStyle === s.id ? 'active' : ''}" data-bstyle="${s.id}">${s.n}</span>`).join('')}
+                </div>
+                <input id="kr_ball_img_file" type="file" accept="image/*" style="display:none;">
+              </div>
+            </div>
+
+            <div>
+              <div class="sum-sec-head"><span>后台守护与显示</span></div>
               <div class="sum-list">
-                <div class="sum-list-row"><div><div class="sum-r-title">冷白灰悬浮球</div><div class="sum-r-desc">可拖动半透明小圆点，点一下秒开</div></div><div id="kr_float_pill" class="sum-switch ${floatBallOn ? 'on' : ''}"></div></div>
+                <div class="sum-list-row">
+                  <div><div class="sum-r-title">纯文字极速模式</div><div class="sum-r-desc">隐藏头像、背景与楼内图片，省电防社死</div></div>
+                  <div id="kr_textonly_pill" class="sum-switch ${textOnlyOn ? 'on' : ''}"></div>
+                </div>
                 <div class="sum-list-row"><div><div class="sum-r-title">防崩溃守护</div><div class="sum-r-desc">关闭毛玻璃并按下方数字控楼</div></div><div id="kr_ac_pill" class="sum-switch ${antiCrash ? 'on' : ''}"></div></div>
                 <div class="sum-list-row">
                   <div><div class="sum-r-title">自定义保留楼层</div><div class="sum-r-desc">填 0 = 不卸载，可自由往上翻看</div></div>
@@ -1105,6 +1329,72 @@
         ov.querySelectorAll('.sum-pane').forEach(x => x.classList.toggle('active', x.dataset.pane === lastTab));
       };
     });
+
+    // === 0. 屏幕时间统计面板 ===
+    const timeSheet = doc.getElementById('sum_time_sheet');
+    const timeBody = doc.getElementById('sum_time_body');
+    function renderTimeSheet() {
+      const { days7, totalSec, streak, todayRank } = getOnlineSummary();
+      const maxSec = Math.max(60, ...days7.map(d => d.sec));
+      timeBody.innerHTML = `
+        <div class="sum-col" style="gap:13px;">
+          <div class="sum-stats">
+            <div class="sum-stat"><div class="sum-stat-k">今日活跃</div><div class="sum-stat-v">${fmtDuration(todayOnlineSec)}</div><div class="sum-stat-s">防挂机精准计时</div></div>
+            <div class="sum-stat"><div class="sum-stat-k">累计总时长</div><div class="sum-stat-v">${fmtDuration(totalSec)}</div><div class="sum-stat-s">已连续 ${streak} 天</div></div>
+          </div>
+
+          <div>
+            <div class="sum-sec-head"><span>近 7 天活跃趋势</span><span>单位：分钟/小时</span></div>
+            <div class="sum-card">
+              <div class="sum-chart-wrap">
+                ${days7.map(d => {
+                  const pct = d.sec > 0 ? Math.max(8, Math.round((d.sec / maxSec) * 100)) : 4;
+                  return `<div class="sum-bar-col">
+                    <div class="sum-bar-val">${d.sec > 0 ? fmtShortMin(d.sec) : ''}</div>
+                    <div class="sum-bar-track"><div class="sum-bar-fill ${d.isToday ? 'today' : ''}" style="height:${pct}%;"></div></div>
+                    <div class="sum-bar-lbl ${d.isToday ? 'today' : ''}">${d.label}</div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="sum-sec-head"><span>今日角色陪伴排行</span><span>共 ${todayRank.length} 位</span></div>
+            <div class="sum-card">
+              <div id="sum_today_char_rank" class="sum-av-list" style="max-height:150px;"></div>
+            </div>
+          </div>
+
+          <div class="sum-list">
+            <div class="sum-list-row">
+              <div><div class="sum-r-title">熬夜 / 久玩轻提醒</div><div class="sum-r-desc">连续满 2 小时或凌晨 1 点后轻提示</div></div>
+              <div id="kr_remind_pill" class="sum-switch ${onlineRemindOn ? 'on' : ''}"></div>
+            </div>
+          </div>
+        </div>
+      `;
+      const rWrap = doc.getElementById('sum_today_char_rank');
+      if (!todayRank.length) {
+        rWrap.innerHTML = '<div class="sum-muted">今日暂无角色聊天时长记录</div>';
+      } else {
+        todayRank.forEach((item, idx) => {
+          const card = doc.createElement('div');
+          card.className = 'sum-av-card';
+          card.innerHTML = `<span class="sum-rank-num ${idx < 3 ? 'top' : ''}">${idx + 1}</span><img src="${getCharAvatarUrl(item.avatar)}" onerror="this.src='${getCharFallbackUrl(item.avatar)}'"><div class="sum-av-info"><div class="sum-av-name"></div><div class="sum-av-sub">今日陪伴 ${fmtDuration(item.sec)}</div></div>`;
+          card.querySelector('.sum-av-name').textContent = item.name;
+          card.onclick = async () => { if (await switchChar(-1, item.avatar)) ov.remove(); };
+          rWrap.appendChild(card);
+        });
+      }
+      doc.getElementById('kr_remind_pill').onclick = function () {
+        onlineRemindOn = !onlineRemindOn;
+        this.classList.toggle('on', onlineRemindOn);
+        lsSet(K.ONLINE_REMIND, onlineRemindOn ? '1' : '0');
+      };
+    }
+    doc.getElementById('sum_online_badge').onclick = () => { renderTimeSheet(); timeSheet.classList.add('open'); };
+    doc.getElementById('sum_time_back').onclick = () => timeSheet.classList.remove('open');
 
     // === 1. 羁绊排行 & 世界书绑定/直达 ===
     const rankBtn = doc.getElementById('kr_bond_rank_toggle'), rankBox = doc.getElementById('kr_bond_rank_box');
@@ -1392,8 +1682,48 @@
       doc.querySelectorAll('#chat .mes_text').forEach(el => delete el.dataset.krMasked); applyKeywordMasks(); toast('已应用关键词打码');
     };
 
-    // === 4. 守护 + 自定义符号条 + 分类正则 ===
+    // === 4. 守护 + 纯文字模式 + 4种悬浮球 + 自定义符号条 + 分类正则 ===
     doc.getElementById('kr_float_pill').onclick = function () { floatBallOn = !floatBallOn; this.classList.toggle('on', floatBallOn); lsSet(K.FLOAT_SHOW, floatBallOn ? '1' : '0'); createOrUpdateFloatBall(); };
+    const ballImgFile = doc.getElementById('kr_ball_img_file');
+    doc.querySelectorAll('#kr_ball_style_chips .sum-chip').forEach(ch => {
+      ch.onclick = () => {
+        const st = ch.dataset.bstyle;
+        if (st === 'img') { ballImgFile.click(); return; }
+        floatBallStyle = st; lsSet(K.FLOAT_STYLE, st);
+        doc.querySelectorAll('#kr_ball_style_chips .sum-chip').forEach(x => x.classList.remove('active'));
+        ch.classList.add('active');
+        createOrUpdateFloatBall();
+        toast(`悬浮球：${ch.textContent}`);
+      };
+    });
+    ballImgFile.onchange = (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const cv = doc.createElement('canvas'); cv.width = 120; cv.height = 120;
+          const ctx2d = cv.getContext('2d');
+          const minS = Math.min(img.width, img.height);
+          ctx2d.drawImage(img, (img.width - minS) / 2, (img.height - minS) / 2, minS, minS, 0, 0, 120, 120);
+          lsSet(K.FLOAT_IMG, cv.toDataURL('image/jpeg', 0.85));
+          floatBallStyle = 'img'; lsSet(K.FLOAT_STYLE, 'img');
+          doc.querySelectorAll('#kr_ball_style_chips .sum-chip').forEach(x => x.classList.toggle('active', x.dataset.bstyle === 'img'));
+          createOrUpdateFloatBall();
+          toast('已更换自定义悬浮球图片');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    };
+
+    doc.getElementById('kr_textonly_pill').onclick = function () {
+      textOnlyOn = !textOnlyOn;
+      this.classList.toggle('on', textOnlyOn);
+      lsSet(K.TEXT_ONLY, textOnlyOn ? '1' : '0');
+      applyTextOnlyCSS(textOnlyOn);
+      toast(textOnlyOn ? '已开启纯文字极速模式' : '已恢复图文显示', textOnlyOn ? 'success' : 'info');
+    };
     doc.getElementById('kr_ac_pill').onclick = function () { antiCrash = !antiCrash; this.classList.toggle('on', antiCrash); lsSet(K.ANTICRASH, antiCrash ? '1' : '0'); applyAntiCrashCSS(antiCrash); if (antiCrash && keepDomCount > 0) pruneDOM(keepDomCount); };
     doc.getElementById('kr_keep_dom_save').onclick = () => {
       keepDomCount = Math.max(0, parseInt(doc.getElementById('kr_keep_dom_input').value, 10) || 0);
@@ -1406,14 +1736,11 @@
     doc.getElementById('kr_symbar_pill').onclick = function () { symBarOn = !symBarOn; this.classList.toggle('on', symBarOn); lsSet(K.SYM_BAR, symBarOn ? '1' : '0'); createOrUpdateSymBar(true); };
     doc.getElementById('kr_sym_save').onclick = () => {
       lsSet(K.SYM_LIST, doc.getElementById('kr_sym_input').value.trim());
-      createOrUpdateSymBar(true);
-      toast('自定义符号条已更新');
+      createOrUpdateSymBar(true); toast('自定义符号条已更新');
     };
     doc.getElementById('kr_sym_reset').onclick = () => {
-      lsSet(K.SYM_LIST, DEFAULT_SYMS);
-      doc.getElementById('kr_sym_input').value = DEFAULT_SYMS;
-      createOrUpdateSymBar(true);
-      toast('已恢复默认符号条', 'info');
+      lsSet(K.SYM_LIST, DEFAULT_SYMS); doc.getElementById('kr_sym_input').value = DEFAULT_SYMS;
+      createOrUpdateSymBar(true); toast('已恢复默认符号条', 'info');
     };
 
     const rxCats = getCategorizedRegex();
@@ -1461,7 +1788,7 @@
     // === 5. 备份 + 配置导入导出 ===
     doc.getElementById('kr_cfg_export').onclick = async () => {
       const payload = {
-        ver: '11.5', date: todayStr(),
+        ver: '11.7', date: todayStr(),
         apiSites: await kvGet(K.API_SITES, []),
         cssThemes: await kvGet(K.CSS_THEMES, []),
         maskWords: lsGet(K.MASK_WORDS) || '',
@@ -1469,8 +1796,11 @@
         keepDom: lsGet(K.KEEP_DOM) || '25',
         billing: lsGet(K.BILLING) || '',
         bondMap: lsGet(K.BOND_MAP) || '{}',
+        onlineHist: lsGet(K.ONLINE_HIST) || '{}',
         recentChars: lsGet(K.RECENT_CHARS) || '[]',
-        symList: lsGet(K.SYM_LIST) ?? DEFAULT_SYMS
+        symList: lsGet(K.SYM_LIST) ?? DEFAULT_SYMS,
+        floatStyle: floatBallStyle,
+        textOnly: textOnlyOn
       };
       triggerDL([JSON.stringify(payload, null, 2)], `Sum工具箱配置_${todayStr()}.json`, 'application/json;charset=utf-8');
       toast('已导出工具箱全部配置');
@@ -1488,8 +1818,11 @@
         if (data.keepDom !== undefined) { lsSet(K.KEEP_DOM, String(data.keepDom)); keepDomCount = parseInt(data.keepDom, 10) || 0; }
         if (data.billing) lsSet(K.BILLING, data.billing);
         if (data.bondMap) lsSet(K.BOND_MAP, data.bondMap);
+        if (data.onlineHist) lsSet(K.ONLINE_HIST, data.onlineHist);
         if (data.recentChars) lsSet(K.RECENT_CHARS, data.recentChars);
         if (data.symList !== undefined) { lsSet(K.SYM_LIST, data.symList); createOrUpdateSymBar(true); }
+        if (data.floatStyle) { floatBallStyle = data.floatStyle; lsSet(K.FLOAT_STYLE, data.floatStyle); createOrUpdateFloatBall(); }
+        if (data.textOnly !== undefined) { textOnlyOn = !!data.textOnly; lsSet(K.TEXT_ONLY, textOnlyOn ? '1' : '0'); applyTextOnlyCSS(textOnlyOn); }
         toast('配置导入成功，正在刷新面板'); openModal();
       } catch (err) { toast('导入失败：文件格式错误', 'error'); }
     };
