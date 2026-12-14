@@ -1,17 +1,37 @@
 // ==========================================================================
-// 👥💬 【Sum工具箱独立模块：play.js v3.4（高清头像与封面 / 换头像实时同步刷新 / 离线留言自动补发）】
+// 👥💬 【Sum工具箱独立模块：play.js v3.5（全套单色极细SVG重制 / 零Emoji / 高清头像同步 / 离线补发）】
 // 📌 用法：直接覆盖仓库里的 play.js，提交后在酒馆更新扩展并刷新即可
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_friends_v34) return;
-  win.__st_sum_friends_v34 = true;
+  if (win.__st_sum_friends_v35) return;
+  win.__st_sum_friends_v35 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PROFILE = 'st_sum_friend_profile_v3';
   const K_FRIENDS = 'st_sum_friends_list_v1';
   const K_THEME = 'st_sum_fr_theme_v31';
+
+  // ========== 0. 统一单色极细线框 SVG 图标库 ==========
+  const svg = (path, size = 14, fill = 'none', sw = 1.75) =>
+    `<svg class="sfr-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+
+  const ICONS = {
+    heart: (s = 13) => svg('<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>', s),
+    grid: (s = 13) => svg('<rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/>', s),
+    users: (s = 13) => svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', s),
+    gear: (s = 13) => svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>', s),
+    back: (s = 18) => svg('<path d="m15 18-6-6 6-6"/>', s, 'none', 1.9),
+    more: (s = 17) => svg('<circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/>', s, 'none', 1.6),
+    plus: (s = 18) => svg('<path d="M5 12h14"/><path d="M12 5v14"/>', s, 'none', 1.6),
+    book: (s = 12) => svg('<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>', s),
+    bell: (s = 12) => svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>', s),
+    globe: (s = 13) => svg('<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>', s),
+    starSolid: (s = 8) => svg('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>', s, 'currentColor', 1.2),
+    wave: (s = 10) => svg('<path d="M6 10v4"/><path d="M10 6v12"/><path d="M14 8v8"/><path d="M18 11v2"/>', s, 'none', 2.2),
+    msgEmpty: (s = 22) => svg('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>', s, 'none', 1.4)
+  };
 
   const toast = (msg, type = 'success') => {
     if (win.toastr && win.toastr[type]) win.toastr[type](msg, 'Sum好友联机');
@@ -99,7 +119,6 @@
     }))));
   }
 
-  // 高清图片处理（头像居中正方形裁切 320x320，封面 1080x450）
   function processImage(file, maxW, maxH, quality, squareCrop, cb) {
     const reader = new FileReader();
     reader.onload = () => {
@@ -231,10 +250,10 @@
         refreshFriendsUI();
         return;
       }
-      if (data.type === 'poke') { toast(`👉 ${data.name || fr.name} 戳了戳你！`, 'info'); return; }
+      if (data.type === 'poke') { toast(`${data.name || fr.name} 戳了戳你`, 'info'); return; }
       if (data.type === 'like') {
         profile.likes = (profile.likes || 0) + 1; saveProfile();
-        toast(`♡ ${data.name || fr.name} 赞了你的主页！`, 'info'); refreshFriendsUI(); return;
+        toast(`${data.name || fr.name} 赞了你的主页`, 'info'); refreshFriendsUI(); return;
       }
       if (data.type === 'chat' || data.type === 'quote') {
         const time = data.time || new Date().toTimeString().slice(0, 5);
@@ -244,7 +263,7 @@
         latestWhisper = { fid, name: fr.name, avatar: fr.avatar || '', text: data.type === 'quote' ? `[分享剧情] ${msgObj.text.slice(0, 22)}` : msgObj.text, time: '刚刚' };
         if (activeChatFriendId !== fid || !doc.getElementById('st_sum_modal')) {
           fr.unread = (fr.unread || 0) + 1;
-          toast(`💬 ${fr.name}：${latestWhisper.text.slice(0, 26)}`, 'info');
+          toast(`${fr.name}：${latestWhisper.text.slice(0, 26)}`, 'info');
         }
         saveFriends(); refreshFriendsUI();
       }
@@ -326,7 +345,6 @@
   }
   initPeer();
 
-  // 轻量级状态心跳（只同步当前角色名，不重复传大图）
   win.setInterval(() => { if (isPeerOnline) conns.forEach(c => sendStatusPing(c)); }, 15000);
 
   // ========== 3. 角色卡读取与切卡 ==========
@@ -361,10 +379,11 @@
   }
 
   function ensureFrStyles() {
-    if (doc.getElementById('st_sum_fr_style_v34')) return;
+    if (doc.getElementById('st_sum_fr_style_v35')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_fr_style_v34';
+    st.id = 'st_sum_fr_style_v35';
     st.textContent = `
+      .sfr-svg{display:inline-block;vertical-align:middle;flex:none}
       #st_sum_modal .sum-pane[data-pane="friends"].active{
         background:var(--sfr-bg,#FFF);
         margin:-13px;
@@ -406,7 +425,7 @@
 
       .sfr-friends-sec{padding:12px 2px 14px;border-top:1px solid #F1F2F4}
       .sfr-sec-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-      .sfr-sec-title{font-size:12px;font-weight:700;color:#111827;letter-spacing:.3px}
+      .sfr-sec-title{font-size:12px;font-weight:700;color:#111827;letter-spacing:.3px;display:inline-flex;align-items:center;gap:5px}
       .sfr-online-pill{display:flex;align-items:center;gap:5px;font-size:11px;color:#4B5563}
       .sfr-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
       .sfr-h-scroll{display:flex;gap:13px;overflow-x:auto;padding:2px 2px 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -416,23 +435,23 @@
       .sfr-f-ring.online{border-color:#10B981}
       .sfr-f-av{width:100%;height:100%;border-radius:50%;background:#F3F4F6;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#4B5563}
       .sfr-f-av img{width:100%;height:100%;object-fit:cover}
-      .sfr-f-badge{position:absolute;right:-2px;bottom:-2px;width:15px;height:15px;border-radius:50%;background:var(--sfr-accent,#18181B);color:#FFF;font-size:8.5px;display:flex;align-items:center;justify-content:center;border:2px solid var(--sfr-bg,#FFF)}
+      .sfr-f-badge{position:absolute;right:-2px;bottom:-2px;width:15px;height:15px;border-radius:50%;background:var(--sfr-accent,#18181B);color:#FFF;display:flex;align-items:center;justify-content:center;border:2px solid var(--sfr-bg,#FFF)}
       .sfr-f-unread{position:absolute;right:-2px;top:-2px;min-width:15px;height:15px;padding:0 4px;border-radius:99px;background:#EF4444;color:#FFF;font-size:9px;font-weight:600;display:flex;align-items:center;justify-content:center;border:1.5px solid #FFF}
       .sfr-f-name{font-size:11px;color:#374151;width:100%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .sfr-add-circle{width:48px;height:48px;border-radius:50%;background:var(--sfr-sub,#F6F7F9);border:1px dashed #D1D5DB;display:flex;align-items:center;justify-content:center;font-size:19px;color:#6B7280}
+      .sfr-add-circle{width:48px;height:48px;border-radius:50%;background:var(--sfr-sub,#F6F7F9);border:1px dashed #D1D5DB;display:flex;align-items:center;justify-content:center;color:#6B7280}
 
       .sfr-nav{display:flex;border-top:1px solid #F1F2F4;border-bottom:1px solid #F1F2F4;margin-bottom:12px}
-      .sfr-nav-item{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:10px 0;font-size:12px;color:#9CA3AF;cursor:pointer;position:relative;font-weight:500}
+      .sfr-nav-item{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 0;font-size:12px;color:#9CA3AF;cursor:pointer;position:relative;font-weight:500}
       .sfr-nav-item.active{color:#111827;font-weight:600}
       .sfr-nav-item.active::after{content:'';position:absolute;bottom:0;left:22%;right:22%;height:2px;background:var(--sfr-accent,#18181B);border-radius:2px}
 
       .sfr-char-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
       .sfr-char-card{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#E5E7EB;cursor:pointer}
       .sfr-char-card img{width:100%;height:100%;object-fit:cover;display:block}
-      .sfr-char-live{position:absolute;top:6px;left:6px;background:rgba(255,255,255,.94);color:#111827;font-size:9.5px;font-weight:600;padding:2px 6px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+      .sfr-char-live{position:absolute;top:6px;left:6px;background:rgba(255,255,255,.94);color:#111827;font-size:9.5px;font-weight:600;padding:2px 6px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.1);display:inline-flex;align-items:center;gap:3px}
       .sfr-char-grad{position:absolute;inset:auto 0 0 0;padding:22px 7px 6px;background:linear-gradient(to top,rgba(0,0,0,.72),transparent);color:#FFF}
       .sfr-char-name{font-size:11.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .sfr-char-heart{font-size:10px;opacity:.9;margin-top:1px}
+      .sfr-char-heart{font-size:10px;opacity:.92;margin-top:2px;display:inline-flex;align-items:center;gap:3px}
 
       .sfr-sub-box{background:var(--sfr-sub,#F6F7F9);border-radius:14px;padding:12px}
       .sfr-swatch-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
@@ -451,7 +470,7 @@
         border-bottom:1px solid #ECEEF2;position:relative;z-index:5;flex:none;
       }
       .sfr-bar-btn{
-        background:transparent;border:none;color:#111827;font-size:20px;line-height:1;
+        background:transparent;border:none;color:#111827;
         height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:8px;
       }
       .sfr-bar-btn:active{background:#F3F4F6}
@@ -473,11 +492,11 @@
       .sfr-menu-item.danger{color:#DC2626}
 
       .sfr-chat-body{flex:1;overflow-y:auto;padding:14px 14px 10px;display:flex;flex-direction:column;gap:11px}
-      .sfr-chat-empty{margin:auto;text-align:center;color:#9CA3AF;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:6px}
+      .sfr-chat-empty{margin:auto;text-align:center;color:#9CA3AF;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:8px}
 
       .sfr-chat-foot{background:var(--sfr-bg,#FFF);border-top:1px solid #ECEEF2;padding:8px 12px 12px;flex:none}
       .sfr-chat-tools{display:flex;gap:6px;margin-bottom:8px}
-      .sfr-mini-pill{background:var(--sfr-sub,#F6F7F9);color:#4B5563;border:none;border-radius:99px;padding:4px 10px;font-size:11px;font-weight:500;cursor:pointer}
+      .sfr-mini-pill{background:var(--sfr-sub,#F6F7F9);color:#4B5563;border:none;border-radius:99px;padding:5px 11px;font-size:11px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
       .sfr-mini-pill:active{background:#E5E7EB}
       .sfr-chat-input-bar{display:flex;align-items:center;gap:8px}
       .sfr-chat-inp{flex:1;background:var(--sfr-sub,#F6F7F9);border:1px solid transparent;border-radius:99px;padding:9px 14px;font-size:12.5px;color:#111827;outline:none}
@@ -508,7 +527,7 @@
       pane.innerHTML = `
         <div class="sfr-chat-shell">
           <div class="sfr-chat-bar">
-            <button id="sum_fr_back" class="sfr-bar-btn" style="font-size:22px;font-weight:300;">‹</button>
+            <button id="sum_fr_back" class="sfr-bar-btn">${ICONS.back(19)}</button>
             <div class="sfr-bar-center">
               <div id="sum_chat_fname" class="sfr-bar-name"></div>
               <div class="sfr-bar-status">
@@ -516,7 +535,7 @@
                 <span>${meta.online ? (meta.charName ? `在聊：${meta.charName}` : T('online')) : T('offline')}</span>
               </div>
             </div>
-            <button id="sum_fr_more_btn" class="sfr-bar-btn" style="font-size:16px;letter-spacing:1px;">•••</button>
+            <button id="sum_fr_more_btn" class="sfr-bar-btn">${ICONS.more(18)}</button>
             ${showChatMenu ? `
               <div class="sfr-menu-pop" id="sum_fr_menu_pop">
                 <button id="sum_fr_m_rename" class="sfr-menu-item">${T('rename')}</button>
@@ -530,9 +549,9 @@
 
           <div class="sfr-chat-foot">
             <div class="sfr-chat-tools">
-              <button id="sum_fr_share_floor" class="sfr-mini-pill">📖 ${T('shareFloor')}</button>
-              <button id="sum_fr_poke_btn" class="sfr-mini-pill">👉 ${T('poke')}</button>
-              <button id="sum_fr_like_btn" class="sfr-mini-pill">♡ ${T('like')}</button>
+              <button id="sum_fr_share_floor" class="sfr-mini-pill">${ICONS.book(12)}<span>${T('shareFloor')}</span></button>
+              <button id="sum_fr_poke_btn" class="sfr-mini-pill">${ICONS.bell(12)}<span>${T('poke')}</span></button>
+              <button id="sum_fr_like_btn" class="sfr-mini-pill">${ICONS.heart(12)}<span>${T('like')}</span></button>
             </div>
             <div class="sfr-chat-input-bar">
               <input id="sum_fr_chat_inp" class="sfr-chat-inp" placeholder="${meta.online ? '发条耳语...' : '离线留言（上线自动送达）...'}">
@@ -545,7 +564,7 @@
 
       const msgBox = doc.getElementById('sum_fr_msg_box');
       if (!fr.msgs || !fr.msgs.length) {
-        msgBox.innerHTML = `<div class="sfr-chat-empty"><span style="font-size:18px;opacity:.35;">✦</span><span>${T('emptyChat')}</span></div>`;
+        msgBox.innerHTML = `<div class="sfr-chat-empty"><span style="opacity:.35;">${ICONS.msgEmpty(24)}</span><span>${T('emptyChat')}</span></div>`;
       } else {
         const meBg = frTheme.accent || '#18181B';
         fr.msgs.forEach(m => {
@@ -554,7 +573,7 @@
           const bubble = doc.createElement('div');
           if (m.type === 'quote') {
             bubble.style.cssText = `max-width:84%;padding:9px 12px;border-radius:14px;font-size:11.5px;line-height:1.5;background:${m.from === 'me' ? meBg : '#FFFFFF'};color:${m.from === 'me' ? '#FFF' : '#111827'};border-left:3px solid ${m.from === 'me' ? 'rgba(255,255,255,.45)' : meBg};box-shadow:0 1px 2px rgba(17,24,39,.04);white-space:pre-wrap;word-break:break-word;`;
-            bubble.innerHTML = `<div style="font-size:10px;opacity:.7;margin-bottom:3px;">📖 ${m.charName || '角色'}</div><div></div>`;
+            bubble.innerHTML = `<div style="font-size:10px;opacity:.75;margin-bottom:4px;display:inline-flex;align-items:center;gap:4px;">${ICONS.book(11)}<span>${m.charName || '角色'}</span></div><div></div>`;
             bubble.querySelector('div:last-child').textContent = m.text;
           } else {
             bubble.style.cssText = `max-width:78%;padding:8px 13px;border-radius:16px;font-size:12.5px;line-height:1.45;background:${m.from === 'me' ? meBg : '#FFFFFF'};color:${m.from === 'me' ? '#FFF' : '#111827'};box-shadow:0 1px 2px rgba(17,24,39,.04);white-space:pre-wrap;word-break:break-word;`;
@@ -595,7 +614,7 @@
       doc.getElementById('sum_fr_like_btn').onclick = () => {
         const conn = conns.get(fr.id);
         if (!conn || !conn.open) { connectToFriend(fr.id); return toast('好友当前离线', 'warning'); }
-        conn.send({ type: 'like', name: profile.name }); toast(`已赞了 ${fr.name} ♡`);
+        conn.send({ type: 'like', name: profile.name }); toast(`已赞了 ${fr.name}`);
       };
       doc.getElementById('sum_fr_poke_btn').onclick = () => {
         const conn = conns.get(fr.id);
@@ -689,7 +708,7 @@
             </div>
           </div>
           <div class="sfr-sub-box">
-            <div style="font-size:12px;font-weight:600;color:#111827;">🌐 ${T('langTitle')}</div>
+            <div class="sfr-sec-title" style="color:#111827;">${ICONS.globe(13)}<span>${T('langTitle')}</span></div>
             <div class="sfr-lang-row">
               <div class="sfr-lang-btn ${frTheme.lang === 'zh' ? 'active' : ''}" data-lang="zh">简体中文</div>
               <div class="sfr-lang-btn ${frTheme.lang === 'ja' ? 'active' : ''}" data-lang="ja">日本語</div>
@@ -747,10 +766,10 @@
         </div>
 
         <div class="sfr-nav">
-          <div class="sfr-nav-item ${subTab === 'chars' ? 'active' : ''}" data-st="chars">♡ ${T('tChars')}</div>
-          <div class="sfr-nav-item ${subTab === 'quotes' ? 'active' : ''}" data-st="quotes">⊞ ${T('tQuotes')}</div>
-          <div class="sfr-nav-item ${subTab === 'room' ? 'active' : ''}" data-st="room">◎ ${T('tRoom')}</div>
-          <div class="sfr-nav-item ${subTab === 'theme' ? 'active' : ''}" data-st="theme">⚙ ${T('tTheme')}</div>
+          <div class="sfr-nav-item ${subTab === 'chars' ? 'active' : ''}" data-st="chars">${ICONS.heart(13)}<span>${T('tChars')}</span></div>
+          <div class="sfr-nav-item ${subTab === 'quotes' ? 'active' : ''}" data-st="quotes">${ICONS.grid(13)}<span>${T('tQuotes')}</span></div>
+          <div class="sfr-nav-item ${subTab === 'room' ? 'active' : ''}" data-st="room">${ICONS.users(13)}<span>${T('tRoom')}</span></div>
+          <div class="sfr-nav-item ${subTab === 'theme' ? 'active' : ''}" data-st="theme">${ICONS.gear(13)}<span>${T('tTheme')}</span></div>
         </div>
 
         ${subBodyHTML}
@@ -779,7 +798,7 @@
       processImage(f, 320, 320, 0.92, true, (u) => {
         profile.avatar = u; saveProfile();
         conns.forEach(cn => sendHello(cn));
-        toast('高清头像已更新并同步给在线好友');
+        toast('高清头像已更新并同步');
         refreshFriendsUI();
       });
     };
@@ -802,13 +821,13 @@
     friends.forEach(f => {
       const meta = onlineMeta.get(f.id) || { online: false };
       const el = doc.createElement('div'); el.className = 'sfr-f-item';
-      el.innerHTML = `<div class="sfr-f-ring ${meta.online ? 'online' : ''}"><div class="sfr-f-av">${avHTML(f.avatar, f.name)}</div><span class="sfr-f-badge">★</span>${f.unread > 0 ? `<span class="sfr-f-unread">${f.unread}</span>` : ''}</div><div class="sfr-f-name"></div>`;
+      el.innerHTML = `<div class="sfr-f-ring ${meta.online ? 'online' : ''}"><div class="sfr-f-av">${avHTML(f.avatar, f.name)}</div><span class="sfr-f-badge">${ICONS.starSolid(8)}</span>${f.unread > 0 ? `<span class="sfr-f-unread">${f.unread}</span>` : ''}</div><div class="sfr-f-name"></div>`;
       el.querySelector('.sfr-f-name').textContent = f.name;
       el.onclick = () => { connectToFriend(f.id); activeChatFriendId = f.id; showChatMenu = false; refreshFriendsUI(); };
       fRow.appendChild(el);
     });
     const addEl = doc.createElement('div'); addEl.className = 'sfr-f-item';
-    addEl.innerHTML = `<div class="sfr-add-circle">+</div><div class="sfr-f-name" style="color:#6B7280;">${T('addFriend')}</div>`;
+    addEl.innerHTML = `<div class="sfr-add-circle">${ICONS.plus(18)}</div><div class="sfr-f-name" style="color:#6B7280;">${T('addFriend')}</div>`;
     addEl.onclick = () => { showAddBox = !showAddBox; refreshFriendsUI(); };
     fRow.appendChild(addEl);
     doc.getElementById('sfr_add_confirm').onclick = () => {
@@ -834,7 +853,7 @@
           const words = (b && b.words) ? b.words : (ch.chat_size ? Math.round(ch.chat_size / 3.2) : 0);
           const card = doc.createElement('div');
           card.className = 'sfr-char-card';
-          card.innerHTML = `<img src="${getCharAvatarUrl(ch.avatar)}" onerror="this.src='${getCharFallbackUrl(ch.avatar)}'">${isCur ? `<div class="sfr-char-live">ılı ${T('chatting')}</div>` : ''}<div class="sfr-char-grad"><div class="sfr-char-name"></div><div class="sfr-char-heart">♡ ${fmtHeartCount(words)}</div></div>`;
+          card.innerHTML = `<img src="${getCharAvatarUrl(ch.avatar)}" onerror="this.src='${getCharFallbackUrl(ch.avatar)}'">${isCur ? `<div class="sfr-char-live">${ICONS.wave(10)}<span>${T('chatting')}</span></div>` : ''}<div class="sfr-char-grad"><div class="sfr-char-name"></div><div class="sfr-char-heart">${ICONS.heart(10)}<span>${fmtHeartCount(words)}</span></div></div>`;
           card.querySelector('.sfr-char-name').textContent = ch.name;
           card.onclick = () => switchChar(idx);
           grid.appendChild(card);
