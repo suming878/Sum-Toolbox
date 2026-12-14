@@ -1,0 +1,11 @@
+{
+    "display_name": "Sum工具箱",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "",
+    "author": "Sum",
+    "version": "11.5.0",
+    "homePage": ""
+}
