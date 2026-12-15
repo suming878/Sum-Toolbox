@@ -403,12 +403,12 @@
     hookToastr();
   }, 500);
 })();
-// Sum-Toolbox UI 补丁 v2.6：纯白不透明精致头像胶囊推送 + 全屏适配 + 最后一条时间与已读
+// Sum-Toolbox UI 补丁 v2.7：纯白耳语卡片风顶部推送(带头像+回复按钮) + 全屏适配 + 最后一条时间与已读
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_ui_patch_v26) return;
-  win.__st_sum_ui_patch_v26 = true;
+  if (win.__st_sum_ui_patch_v27) return;
+  win.__st_sum_ui_patch_v27 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const myId = (() => { try { return win.localStorage.getItem(K_MY_ID) || ''; } catch (e) { return ''; } })();
@@ -437,9 +437,9 @@
   refreshAvatarCache();
 
   function injectStyle() {
-    if (doc.getElementById('st_sum_ui_patch_css_v26')) return;
+    if (doc.getElementById('st_sum_ui_patch_css_v27')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_ui_patch_css_v26';
+    st.id = 'st_sum_ui_patch_css_v27';
     st.textContent = `
       /* 1. 彻底隐藏在线时长悬浮球 */
       #st_sum_online_pill { display: none !important; }
@@ -481,42 +481,41 @@
         margin-top: 4px !important;
       }
 
-      /* 4. 纯白不透明、精致圆润带头像胶囊推送 */
+      /* 4. 纯白耳语卡片风顶部推送（左头像 + 名字/耳语·刚刚 + 右回复按钮） */
       #st_sum_ios_banner {
         position: fixed;
         top: calc(env(safe-area-inset-top, 0px) + 10px);
         left: 50%;
-        transform: translateX(-50%) translateY(-140%) scale(0.94);
-        width: auto;
-        min-width: 210px;
-        max-width: calc(100% - 36px);
+        transform: translateX(-50%) translateY(-140%);
+        width: calc(100% - 24px);
+        max-width: 400px;
         z-index: 9999999;
         background: #FFFFFF !important;
         color: #111827;
-        border: 1px solid rgba(0, 0, 0, 0.06);
-        border-radius: 999px;
-        padding: 7px 16px 7px 8px;
-        box-shadow: 0 10px 28px rgba(17, 24, 39, 0.11), 0 2px 6px rgba(17, 24, 39, 0.05);
+        border: 1px solid #ECEEF2;
+        border-radius: 16px;
+        padding: 10px 12px;
+        box-shadow: 0 8px 24px rgba(17, 24, 39, 0.08), 0 2px 6px rgba(17, 24, 39, 0.04);
         display: flex;
         align-items: center;
         gap: 10px;
         opacity: 0;
         pointer-events: none;
-        transition: transform 0.34s cubic-bezier(.2, 1.15, .32, 1), opacity 0.22s ease;
+        transition: transform 0.32s cubic-bezier(.22, 1, .36, 1), opacity 0.22s ease;
         font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
         box-sizing: border-box;
       }
       #st_sum_ios_banner.show {
-        transform: translateX(-50%) translateY(0) scale(1);
+        transform: translateX(-50%) translateY(0);
         opacity: 1;
         pointer-events: auto;
       }
       .sum-bn-av {
-        width: 36px;
-        height: 36px;
+        width: 38px;
+        height: 38px;
         border-radius: 50%;
         background: #F3F4F6;
-        color: #374151;
+        color: #4B5563;
         overflow: hidden;
         flex: none;
         display: flex;
@@ -536,34 +535,48 @@
         flex: 1;
         display: flex;
         flex-direction: column;
-        gap: 1px;
+        gap: 2px;
       }
       .sum-bn-top {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
       }
       .sum-bn-title {
-        font-size: 13px;
+        font-size: 13.5px;
         font-weight: 700;
         color: #111827;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .sum-bn-time {
-        font-size: 10px;
+      .sum-bn-tag {
+        font-size: 11.5px;
         color: #9CA3AF;
         flex: none;
-        margin-left: auto;
       }
       .sum-bn-txt {
-        font-size: 12px;
-        color: #4B5563;
+        font-size: 13px;
+        color: #374151;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
         line-height: 1.35;
+      }
+      .sum-bn-reply {
+        background: #FFFFFF;
+        color: #111827;
+        border: 1px solid #E5E7EB;
+        border-radius: 99px;
+        padding: 6px 14px;
+        font-size: 12.5px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        flex: none;
+      }
+      .sum-bn-reply:active {
+        background: #F3F4F6;
       }
     `;
     doc.head.appendChild(st);
@@ -647,7 +660,7 @@
     }
   }
 
-  // ========== 顶部纯白胶囊推送 ==========
+  // ========== 顶部纯白耳语卡片推送 ==========
   function parseNotify(rawTitle, rawMsg) {
     const str = String(rawMsg || '').trim();
     let name = rawTitle === 'Sum群聊' ? '群聊消息' : '新消息';
@@ -680,8 +693,35 @@
     if (!el) {
       el = doc.createElement('div');
       el.id = 'st_sum_ios_banner';
-      el.innerHTML = `<div class="sum-bn-av"></div><div class="sum-bn-body"><div class="sum-bn-top"><span class="sum-bn-title"></span><span class="sum-bn-time">刚刚</span></div><div class="sum-bn-txt"></div></div>`;
+      el.innerHTML = `
+        <div class="sum-bn-av"></div>
+        <div class="sum-bn-body">
+          <div class="sum-bn-top">
+            <span class="sum-bn-title"></span>
+            <span class="sum-bn-tag">耳语 · 刚刚</span>
+          </div>
+          <div class="sum-bn-txt"></div>
+        </div>
+        <button class="sum-bn-reply" type="button">回复</button>
+      `;
       el.onclick = () => el.classList.remove('show');
+      el.querySelector('.sum-bn-reply').onclick = (e) => {
+        e.stopPropagation();
+        el.classList.remove('show');
+        // 自动尝试打开工具箱并切到好友页
+        if (!doc.getElementById('st_sum_modal')) {
+          const fab = doc.querySelector('#st_sum_fab, #st_sum_btn, .st-sum-fab');
+          if (fab) fab.click();
+        }
+        win.setTimeout(() => {
+          const frTab = doc.querySelector('#st_sum_modal .sum-tab[data-tab="friends"]');
+          if (frTab) frTab.click();
+          win.setTimeout(() => {
+            const replyBtn = doc.getElementById('sfr_whisper_reply');
+            if (replyBtn) replyBtn.click();
+          }, 150);
+        }, 180);
+      };
       doc.body.appendChild(el);
     }
 
@@ -692,14 +732,14 @@
 
     el.classList.add('show');
     win.clearTimeout(bannerTimer);
-    bannerTimer = win.setTimeout(() => el.classList.remove('show'), 3600);
+    bannerTimer = win.setTimeout(() => el.classList.remove('show'), 4000);
   }
 
   win.sumNotify = (msg) => showTopBanner('Sum好友联机', msg);
 
   function hookToastr() {
-    if (!win.toastr || win.toastr.__sumBannerHookedV26) return;
-    win.toastr.__sumBannerHookedV26 = true;
+    if (!win.toastr || win.toastr.__sumBannerHookedV27) return;
+    win.toastr.__sumBannerHookedV27 = true;
     ['info', 'success'].forEach(fn => {
       const orig = win.toastr[fn];
       if (typeof orig !== 'function') return;
