@@ -427,3 +427,12 @@
     }
   }, 250);
 })();
+// 底部导航栏纯白不透明补丁
+(function () {
+  const doc = (window.parent || window).document;
+  if (doc.getElementById('sfr_nav_solid_patch')) return;
+  const s = doc.createElement('style');
+  s.id = 'sfr_nav_solid_patch';
+  s.textContent = '#sfr_bottom_nav{background:#FFFFFF!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}';
+  doc.head.appendChild(s);
+})();
