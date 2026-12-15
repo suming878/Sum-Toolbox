@@ -1,11 +1,11 @@
 // ==========================================================================
-// 【Sum工具箱独立模块：music.js v3.6 · 纯白 iPod + 网易云VIP扫码登录 + 10款SVG头像框 + 彻底防键盘挤压】
+// 【Sum工具箱独立模块：music.js v3.7 · 纯白 iPod + 网易云VIP扫码 + 播放模式 + 双人SVG头像框】
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_music_v36) return;
-  win.__st_sum_music_v36 = true;
+  if (win.__st_sum_music_v37) return;
+  win.__st_sum_music_v37 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PLAYLIST = 'st_sum_music_playlist_v3';
@@ -26,11 +26,10 @@
   const loadStats = () => { try { return JSON.parse(lsGet(K_STATS) || '{}'); } catch (e) { return {}; } };
   const saveStats = obj => lsSet(K_STATS, JSON.stringify(obj));
 
-  const DEFAULT_SHOP = { stars: 3, owned: ['none'], equipped: 'none', lastCheckin: '' };
+  const DEFAULT_SHOP = { stars: 3, owned: ['none'], equipped: 'none', partnerEquipped: 'none', lastCheckin: '' };
   const loadShop = () => { try { return Object.assign({}, DEFAULT_SHOP, JSON.parse(lsGet(K_SHOP) || '{}')); } catch (e) { return { ...DEFAULT_SHOP }; } };
   const saveShop = s => lsSet(K_SHOP, JSON.stringify(s));
 
-  // 网易云公共 API 节点池（支持扫码登录 & VIP 完整音源）
   const DEFAULT_WY_APIS = [
     'https://netease-cloud-music-api-beta-lyart.vercel.app',
     'https://music-api.heheda.top',
@@ -41,7 +40,7 @@
     return custom ? [custom, ...DEFAULT_WY_APIS] : DEFAULT_WY_APIS;
   }
 
-  // 10 款精致纯矢量 SVG 头像框（价格梯度 10 ~ 120 星星）
+  // 12 款精致纯矢量 SVG 头像框（零 Emoji，支持给自己和 Char/好友佩戴）
   const FRAMES = [
     { id: 'none', name: '无框', price: 0, svg: '' },
     {
@@ -53,15 +52,19 @@
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#E5E7EB" stroke-width="1.5"/><path d="M19 25 L22 10 L33 17 Z" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.4" stroke-linejoin="round"/><path d="M22.5 22 L24 14 L30 18 Z" fill="#FBCFE8"/><path d="M61 25 L58 10 L47 17 Z" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.4" stroke-linejoin="round"/><path d="M57.5 22 L56 14 L50 18 Z" fill="#FBCFE8"/></svg>`
     },
     {
-      id: 'bunny', name: '软萌兔耳', price: 25,
+      id: 'bunny', name: '软萌兔耳', price: 24,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#E5E7EB" stroke-width="1.5"/><path d="M27 16 C23 4, 31 2, 34 13" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.5" stroke-linejoin="round"/><path d="M28.5 14.5 C26.5 7, 30.5 6.5, 32 13" fill="#FBCFE8"/><path d="M53 16 C57 4, 49 2, 46 13" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.5" stroke-linejoin="round"/><path d="M51.5 14.5 C53.5 7, 49.5 6.5, 48 13" fill="#FBCFE8"/><circle cx="20" cy="56" r="2" fill="#FBCFE8"/><circle cx="60" cy="56" r="2" fill="#FBCFE8"/></svg>`
     },
     {
-      id: 'sakura', name: '樱花花环', price: 35,
+      id: 'bear', name: '小熊圆耳', price: 30,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#E7D8C9" stroke-width="1.5"/><circle cx="22" cy="18" r="7" fill="#F5EBE0" stroke="#C8B6A6" stroke-width="1.4"/><circle cx="22" cy="18" r="3.4" fill="#E3D5CA"/><circle cx="58" cy="18" r="7" fill="#F5EBE0" stroke="#C8B6A6" stroke-width="1.4"/><circle cx="58" cy="18" r="3.4" fill="#E3D5CA"/></svg>`
+    },
+    {
+      id: 'sakura', name: '樱花花环', price: 38,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#FBCFE8" stroke-width="1.4"/><g fill="#FCE7F3" stroke="#F472B6" stroke-width="0.9"><circle cx="20" cy="22" r="4"/><circle cx="60" cy="22" r="3.5"/><circle cx="17" cy="54" r="3.2"/><circle cx="62" cy="56" r="4"/></g><circle cx="20" cy="22" r="1.2" fill="#F472B6"/><circle cx="62" cy="56" r="1.2" fill="#F472B6"/></svg>`
     },
     {
-      id: 'starlight', name: '星轨银环', price: 45,
+      id: 'starlight', name: '星轨银环', price: 48,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#CBD5E1" stroke-width="1.3"/><ellipse cx="40" cy="40" rx="35" ry="13" transform="rotate(-24 40 40)" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2.5" opacity=".75"/><path d="M64 16 L65.4 19.6 L69 21 L65.4 22.4 L64 26 L62.6 22.4 L59 21 L62.6 19.6 Z" fill="#94A3B8"/><path d="M16 56 L17 58.5 L19.5 59.5 L17 60.5 L16 63 L15 60.5 L12.5 59.5 L15 58.5 Z" fill="#CBD5E1"/></svg>`
     },
     {
@@ -69,15 +72,19 @@
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#374151" stroke-width="1.4"/><path d="M21 23 C16 14, 21 8, 28 15" fill="#1F2937" stroke="#111827" stroke-width="1.3" stroke-linejoin="round"/><path d="M59 23 C64 14, 59 8, 52 15" fill="#1F2937" stroke="#111827" stroke-width="1.3" stroke-linejoin="round"/><path d="M62 56 L68 62 L64 64 Z" fill="#1F2937"/></svg>`
     },
     {
-      id: 'laurel', name: '月桂金枝', price: 72,
-      svg: `<svg viewBox="0 0 80 80" fill="none"><path d="M18 62 A30 30 0 0 1 18 18" stroke="#D4AF37" stroke-width="1.5" stroke-linecap="round"/><path d="M62 62 A30 30 0 0 0 62 18" stroke="#D4AF37" stroke-width="1.5" stroke-linecap="round"/><g fill="#FEF3C7" stroke="#D4AF37" stroke-width="1"><ellipse cx="11" cy="40" rx="3.5" ry="1.8" transform="rotate(-25 11 40)"/><ellipse cx="13" cy="28" rx="3.5" ry="1.8" transform="rotate(15 13 28)"/><ellipse cx="13" cy="52" rx="3.5" ry="1.8" transform="rotate(-45 13 52)"/><ellipse cx="69" cy="40" rx="3.5" ry="1.8" transform="rotate(25 69 40)"/><ellipse cx="67" cy="28" rx="3.5" ry="1.8" transform="rotate(-15 67 28)"/><ellipse cx="67" cy="52" rx="3.5" ry="1.8" transform="rotate(45 67 52)"/></g></svg>`
+      id: 'butterfly', name: '流光蝶翼', price: 68,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#DDD6FE" stroke-width="1.3"/><path d="M60 22 C67 14, 73 20, 65 26 C70 29, 65 34, 60 28 Z" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.1" stroke-linejoin="round"/><path d="M60 22 C54 15, 50 21, 56 26 C52 29, 57 33, 60 28 Z" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.1" stroke-linejoin="round"/><circle cx="18" cy="58" r="1.6" fill="#C4B5FD"/><circle cx="23" cy="63" r="1.1" fill="#A78BFA"/></svg>`
     },
     {
-      id: 'wings', name: '天使羽翼', price: 88,
+      id: 'wings', name: '天使羽翼', price: 82,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#E2E8F0" stroke-width="1.4"/><path d="M12 36 C4 32, 3 41, 10 43 C5 45, 6 51, 13 50 C10 53, 12 57, 17 54" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" stroke-linejoin="round"/><path d="M68 36 C76 32, 77 41, 70 43 C75 45, 74 51, 67 50 C70 53, 68 57, 63 54" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="40" cy="7.5" rx="9" ry="2.5" stroke="#FCD34D" stroke-width="1.4"/></svg>`
     },
     {
-      id: 'moon', name: '星月垂链', price: 105,
+      id: 'pearl', name: '法式珍珠链', price: 95,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="30.5" stroke="#E5E7EB" stroke-width="2.6" stroke-dasharray="0.1 6.4" stroke-linecap="round"/><circle cx="40" cy="40" r="29" stroke="#F3F4F6" stroke-width="1"/><path d="M40 70 L40 74" stroke="#D1D5DB" stroke-width="1.2"/><circle cx="40" cy="75.5" r="2.3" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.2"/></svg>`
+    },
+    {
+      id: 'moon', name: '星月垂链', price: 108,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#CBD5E1" stroke-width="1.3"/><path d="M22 14 A7 7 0 1 0 30 22 A5.2 5.2 0 1 1 22 14 Z" fill="#FDE68A" stroke="#D97706" stroke-width="1"/><path d="M58 60 L58 70 M63 54 L63 63" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="1.5 1.5"/><circle cx="58" cy="71.5" r="2" fill="#FDE68A" stroke="#D97706" stroke-width="0.9"/><circle cx="63" cy="64.5" r="1.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="0.9"/></svg>`
     },
     {
@@ -128,7 +135,9 @@
     wPrev: `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="5" width="2.5" height="14"/><polygon points="13 12 21 5 21 19"/><polygon points="5.5 12 13.5 5 13.5 19"/></svg>`,
     wNext: `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="18.5" y="5" width="2.5" height="14"/><polygon points="11 12 3 5 3 19"/><polygon points="18.5 12 10.5 5 10.5 19"/></svg>`,
     wPlay: `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="3 5 13 12 3 19"/><rect x="15" y="5" width="2.5" height="14"/><rect x="19" y="5" width="2.5" height="14"/></svg>`,
-    loop: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`,
+    loopList: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`,
+    loopOne: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/><path d="M11 10h1v4"/></svg>`,
+    shuffle: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>`,
     list: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>`,
     chatFill: `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.5 1.3 4.8 3.4 6.3-.2 1.2-.8 2.4-1.4 3.1 1.6-.1 3.3-.7 4.4-1.4 1.1.3 2.3.5 3.6.5 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></svg>`,
     chatLine: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`,
@@ -146,7 +155,8 @@
     doc.body.appendChild(audio);
   }
 
-  let client = null, curRoom = '', partner = null, isRemote = false, loopOne = false, liked = false;
+  let client = null, curRoom = '', partner = null, isRemote = false, liked = false;
+  let playMode = 'list'; // 'list' | 'one' | 'shuffle'
   let curTrack = { title: '未播放歌曲', artist: '点右下角导入网易云歌单', cover: '', url: '', wyId: '', swapped: false };
   let myBubbleTimer = null, partnerBubbleTimer = null, lastChatStarTs = 0, listenTick = 0;
   let swapBadgeText = '换源', isSwapping = false, qrTimer = null;
@@ -203,12 +213,8 @@
     updateUI();
 
     let newUrl = '';
-    if (curTrack.wyId && lsGet(K_WY_COOKIE)) {
-      newUrl = await fetchWyVipUrl(curTrack.wyId);
-    }
-    if (!newUrl) {
-      newUrl = await searchFullAudioUrl(curTrack.title, curTrack.artist);
-    }
+    if (curTrack.wyId && lsGet(K_WY_COOKIE)) newUrl = await fetchWyVipUrl(curTrack.wyId);
+    if (!newUrl) newUrl = await searchFullAudioUrl(curTrack.title, curTrack.artist);
     isSwapping = false;
 
     if (newUrl && newUrl !== curTrack.url) {
@@ -258,23 +264,70 @@
         </div>
         <div id="smu_qr_st" style="font-size:12px;color:#4B5563;">请用网易云音乐 App 扫码确认登录（凭证仅存本地）</div>
         <div style="width:100%;display:flex;gap:6px;">
-          <input id="smu_qr_api" value="${lsGet(K_WY_API) || ''}" placeholder="可选：自定义网易云API地址 (留空用默认)" style="flex:1;background:#F7F8FA;border:1px solid #E5E7EB;border-radius:10px;padding:7px 10px;font-size:11.5px;outline:none;">
-          <button id="smu_qr_ref" style="background:#18181B;color:#FFF;border:none;border-radius:10px;padding:0 12px;font-size:11.5px;font-weight:600;cursor:pointer;">刷新码</button>
+          <button id="smu_qr_chk" style="flex:1;background:#18181B;color:#FFF;border:none;border-radius:10px;padding:8px 0;font-size:12px;font-weight:600;cursor:pointer;">我已确认登录</button>
+          <button id="smu_qr_ref" style="background:#F3F4F6;color:#111827;border:none;border-radius:10px;padding:0 14px;font-size:12px;font-weight:600;cursor:pointer;">刷新码</button>
         </div>
+        <input id="smu_qr_api" value="${lsGet(K_WY_API) || ''}" placeholder="可选：自定义网易云API地址 (留空用默认)" style="width:100%;box-sizing:border-box;background:#F7F8FA;border:1px solid #E5E7EB;border-radius:10px;padding:7px 10px;font-size:11.5px;outline:none;">
         ${hasCookie ? `<button id="smu_qr_out" style="background:#FEF2F2;color:#EF4444;border:none;border-radius:99px;padding:6px 14px;font-size:11.5px;font-weight:600;cursor:pointer;">退出当前 VIP 登录</button>` : ''}
       </div>
     `;
     doc.body.appendChild(ov);
-    const close = () => { win.clearInterval(qrTimer); ov.remove(); };
+
+    let activeBase = '', activeKey = '', checking = false;
+    const stEl = ov.querySelector('#smu_qr_st');
+
+    const checkOnce = async (isManual = false) => {
+      if (!activeBase || !activeKey || checking) return;
+      checking = true;
+      if (isManual) stEl.textContent = '正在向网易云确认授权状态...';
+      try {
+        const chk = await win.fetch(`${activeBase}/login/qr/check?key=${encodeURIComponent(activeKey)}&noCookie=true&timestamp=${Date.now()}`);
+        const chj = await chk.json();
+        if (chj.code === 800) {
+          stEl.textContent = '二维码已过期（800），请点「刷新码」重新扫';
+          win.clearInterval(qrTimer);
+        } else if (chj.code === 801) {
+          if (isManual) stEl.textContent = '等待扫码中（801），请先在网易云里点确认';
+        } else if (chj.code === 802) {
+          stEl.textContent = '已扫码（802），请在网易云 App 里点「确认登录」';
+        } else if (chj.code === 803) {
+          if (chj.cookie) {
+            lsSet(K_WY_COOKIE, chj.cookie);
+            stEl.textContent = '登录成功！已解锁 VIP 完整版播放';
+            close();
+            onLoggedIn && onLoggedIn();
+          } else {
+            stEl.textContent = '授权成功但该节点未返回凭证，请换一个节点或点刷新重试';
+            win.clearInterval(qrTimer);
+          }
+        } else {
+          stEl.textContent = `状态异常 (${chj.code || '未知'})，请点刷新码重试`;
+        }
+      } catch (e) {
+        if (isManual) stEl.textContent = '网络请求失败，请检查网络或点刷新码';
+      } finally {
+        checking = false;
+      }
+    };
+
+    const onVis = () => { if (!doc.hidden) checkOnce(false); };
+    doc.addEventListener('visibilitychange', onVis);
+
+    const close = () => {
+      win.clearInterval(qrTimer);
+      doc.removeEventListener('visibilitychange', onVis);
+      ov.remove();
+    };
     ov.onclick = e => { if (e.target === ov) close(); };
     ov.querySelector('#smu_qr_c').onclick = close;
+    ov.querySelector('#smu_qr_chk').onclick = () => checkOnce(true);
     const outBtn = ov.querySelector('#smu_qr_out');
     if (outBtn) outBtn.onclick = () => { lsSet(K_WY_COOKIE, ''); close(); onLoggedIn && onLoggedIn(); };
 
     async function loadQr() {
       win.clearInterval(qrTimer);
+      activeBase = ''; activeKey = '';
       const box = ov.querySelector('#smu_qr_box');
-      const stEl = ov.querySelector('#smu_qr_st');
       box.innerHTML = '<span style="font-size:12px;color:#9CA3AF;">正在连接节点...</span>';
 
       for (const base of getWyApis()) {
@@ -291,23 +344,11 @@
           const qrimg = cj?.data?.qrimg;
           if (!qrimg) continue;
 
+          activeBase = base;
+          activeKey = unikey;
           box.innerHTML = `<img src="${qrimg}" style="width:100%;height:100%;object-fit:contain;">`;
-          stEl.textContent = '请打开网易云音乐 App 扫码并确认';
-
-          qrTimer = win.setInterval(async () => {
-            try {
-              const chk = await win.fetch(`${base}/login/qr/check?key=${encodeURIComponent(unikey)}&timestamp=${Date.now()}`);
-              const chj = await chk.json();
-              if (chj.code === 800) { stEl.textContent = '二维码已过期，请点「刷新码」'; win.clearInterval(qrTimer); }
-              else if (chj.code === 802) { stEl.textContent = '已扫码，请在手机网易云上点确认登录'; }
-              else if (chj.code === 803 && chj.cookie) {
-                lsSet(K_WY_COOKIE, chj.cookie);
-                stEl.textContent = '登录成功！已解锁 VIP 完整版播放';
-                win.clearInterval(qrTimer);
-                win.setTimeout(() => { close(); onLoggedIn && onLoggedIn(); }, 900);
-              }
-            } catch (e) {}
-          }, 2500);
+          stEl.textContent = '请用网易云扫码，确认后切回点「我已确认登录」';
+          qrTimer = win.setInterval(() => checkOnce(false), 2500);
           return;
         } catch (e) {}
       }
@@ -348,7 +389,7 @@
     if (client) return;
     loadMQTT(() => {
       client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-        clientId: `sum_mu36_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+        clientId: `sum_mu37_${myId}_${Math.random().toString(16).slice(2, 6)}`,
         clean: true, keepalive: 30, reconnectPeriod: 3000
       });
       client.on('connect', () => {
@@ -442,7 +483,6 @@
     if (!clean) return;
     showAvatarBubble('me', clean);
 
-    // 调慢节奏：发气泡每 60 秒最多 +1 星星
     const now = Date.now();
     if (now - lastChatStarTs > 60000) { lastChatStarTs = now; addStars(1); }
 
@@ -469,14 +509,28 @@
     showAvatarBubble('partner', fallbacks[Math.floor(Math.random() * fallbacks.length)], 9000);
   }
 
+  function pickNextTrack(dir = 1) {
+    const list = loadList();
+    if (!list.length) return null;
+    const i = list.findIndex(x => x.url === curTrack.url);
+    if (playMode === 'shuffle' && list.length > 1) {
+      let r = i;
+      while (r === i) r = Math.floor(Math.random() * list.length);
+      return list[r];
+    }
+    return list[(i + dir + list.length) % list.length];
+  }
+
   audio.addEventListener('ended', () => {
-    if (loopOne) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
-    const list = loadList(); if (!list.length) return;
-    const idx = list.findIndex(x => x.url === curTrack.url);
-    playTrack(list[(idx + 1) % list.length]);
+    if (playMode === 'one') {
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+      return;
+    }
+    const next = pickNextTrack(1);
+    if (next) playTrack(next);
   });
 
-  // 调慢节奏：一起听歌每满 5 分钟（300 秒）+1 星星
   win.setInterval(() => {
     if (!audio.paused && partner && partner.id) {
       const stats = loadStats();
@@ -499,9 +553,9 @@
   }
 
   function injectCSS() {
-    if (doc.getElementById('sum_music_v36_css')) return;
+    if (doc.getElementById('sum_music_v37_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_music_v36_css';
+    st.id = 'sum_music_v37_css';
     st.textContent = `
       @keyframes smuBump { 0%{transform:scale(1)} 40%{transform:scale(1.18)} 100%{transform:scale(1)} }
       #sum_music_full {
@@ -522,7 +576,7 @@
       .smu-star-pill.bump { animation: smuBump 0.35s ease; }
 
       .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; position: relative; z-index: 5; }
-      .smu-av-pair { display: flex; align-items: flex-start; justify-content: center; gap: 26px; }
+      .smu-av-pair { display: flex; align-items: flex-start; justify-content: center; gap: 28px; }
       .smu-av-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
 
       .smu-av-box { position: relative; width: 54px; height: 54px; overflow: visible; cursor: pointer; }
@@ -687,14 +741,22 @@
     doc.head.appendChild(st);
   }
 
+  // 星星小铺：支持给自己戴 / 给 Char(或好友) 戴
   function openStarShop() {
     doc.getElementById('sum_mu_shop_ov')?.remove();
     const ov = doc.createElement('div'); ov.id = 'sum_mu_shop_ov'; ov.className = 'smu-sheet-ov';
     const today = new Date().toISOString().slice(0, 10);
+    let wearTarget = 'me'; // 'me' | 'partner'
 
     const renderShop = () => {
       const shop = loadShop();
       const checked = shop.lastCheckin === today;
+      const pName = partner ? partner.name : 'Char / TA';
+      const curEq = wearTarget === 'me' ? (shop.equipped || 'none') : (shop.partnerEquipped || 'none');
+      const previewAv = wearTarget === 'me'
+        ? (myProfile.avatar ? `<img src="${myProfile.avatar}">` : (myProfile.name || '我').slice(0, 1))
+        : (partner && partner.avatar ? `<img src="${partner.avatar}">` : (partner ? partner.name.slice(0, 1) : 'TA'));
+
       ov.innerHTML = `
         <div class="smu-sheet">
           <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -703,6 +765,10 @@
               <span class="smu-star-pill" style="padding:3px 10px;font-size:12px;">${SVG.star}<span>${shop.stars}</span></span>
             </div>
             <button id="smu_sh_close" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">完成</button>
+          </div>
+          <div class="smu-tab-row">
+            <button id="smu_sh_me" class="smu-tab-btn ${wearTarget === 'me' ? 'active' : ''}">给自己戴</button>
+            <button id="smu_sh_ta" class="smu-tab-btn ${wearTarget === 'partner' ? 'active' : ''}">给 ${pName} 戴</button>
           </div>
           <div style="background:#F7F8FA;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <div style="font-size:11.5px;color:#6B7280;line-height:1.45;">
@@ -715,6 +781,8 @@
         </div>
       `;
       ov.querySelector('#smu_sh_close').onclick = () => ov.remove();
+      ov.querySelector('#smu_sh_me').onclick = () => { wearTarget = 'me'; renderShop(); };
+      ov.querySelector('#smu_sh_ta').onclick = () => { wearTarget = 'partner'; renderShop(); };
       ov.querySelector('#smu_sh_checkin').onclick = () => {
         if (checked) return;
         const s = loadShop(); s.stars = (s.stars || 0) + 3; s.lastCheckin = today;
@@ -724,12 +792,12 @@
       const grid = ov.querySelector('#smu_sh_grid');
       FRAMES.forEach(fr => {
         const owned = shop.owned.includes(fr.id);
-        const eq = shop.equipped === fr.id;
+        const eq = curEq === fr.id;
         const card = doc.createElement('div');
         card.className = `smu-shop-card ${eq ? 'equipped' : ''}`;
         card.innerHTML = `
           <div class="smu-av-box" style="width:48px;height:48px;">
-            <div class="smu-av" style="width:48px;height:48px;font-size:14px;">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : (myProfile.name || '我').slice(0, 1)}</div>
+            <div class="smu-av" style="width:48px;height:48px;font-size:14px;">${previewAv}</div>
             <div class="smu-av-deco" style="inset:-11px;">${fr.svg}</div>
           </div>
           <div style="font-size:12px;font-weight:700;color:#111827;margin-top:2px;">${fr.name}</div>
@@ -737,9 +805,18 @@
         `;
         card.onclick = () => {
           const s = loadShop();
-          if (s.owned.includes(fr.id)) { s.equipped = fr.id; saveShop(s); renderShop(); updateUI(); }
-          else if (s.stars >= fr.price) { s.stars -= fr.price; s.owned.push(fr.id); s.equipped = fr.id; saveShop(s); renderShop(); updateUI(); }
-          else { win.alert(`星星还差 ${fr.price - s.stars} 颗`); }
+          const setEq = id => {
+            if (wearTarget === 'me') s.equipped = id;
+            else s.partnerEquipped = id;
+          };
+          if (s.owned.includes(fr.id)) {
+            setEq(fr.id); saveShop(s); renderShop(); updateUI();
+          } else if (s.stars >= fr.price) {
+            s.stars -= fr.price; s.owned.push(fr.id); setEq(fr.id);
+            saveShop(s); renderShop(); updateUI();
+          } else {
+            win.alert(`星星还差 ${fr.price - s.stars} 颗`);
+          }
         };
         grid.appendChild(card);
       });
@@ -976,7 +1053,6 @@
     curTrack = { ...track };
     swapBadgeText = track.swapped ? '完整源' : '换源';
 
-    // 如果已扫码登录网易云 VIP 且有歌曲 ID，直接优先拉取 VIP 完整版
     if (track.wyId && lsGet(K_WY_COOKIE) && !track.swapped) {
       swapBadgeText = 'VIP解析...';
       updateUI();
@@ -1003,16 +1079,26 @@
     root.querySelector('#smu_star_cnt').textContent = String(shop.stars || 0);
     root.querySelector('#smu_dur_txt').textContent = partner ? fmtDur(st.sec) : '点右侧头像选好友或 Char 一起听';
 
-    const decoEl = root.querySelector('#smu_my_deco');
-    if (decoEl) decoEl.innerHTML = getFrameSvg(shop.equipped || 'none');
+    const myDeco = root.querySelector('#smu_my_deco');
+    if (myDeco) myDeco.innerHTML = getFrameSvg(shop.equipped || 'none');
 
     const pAv = root.querySelector('#smu_p_av');
+    const pDeco = root.querySelector('#smu_p_deco');
     if (partner) {
       pAv.className = 'smu-av';
       pAv.innerHTML = partner.avatar ? `<img src="${partner.avatar}">` : `<span>${partner.name.slice(0, 1)}</span>`;
+      if (pDeco) pDeco.innerHTML = getFrameSvg(shop.partnerEquipped || 'none');
     } else {
       pAv.className = 'smu-av dashed';
       pAv.innerHTML = SVG.plus;
+      if (pDeco) pDeco.innerHTML = '';
+    }
+
+    const modeBtn = root.querySelector('#smu_loop_btn');
+    if (modeBtn) {
+      if (playMode === 'one') { modeBtn.innerHTML = SVG.loopOne; modeBtn.title = '单曲循环'; modeBtn.style.color = '#111827'; }
+      else if (playMode === 'shuffle') { modeBtn.innerHTML = SVG.shuffle; modeBtn.title = '随机播放'; modeBtn.style.color = '#111827'; }
+      else { modeBtn.innerHTML = SVG.loopList; modeBtn.title = '列表循环'; modeBtn.style.color = '#6B7280'; }
     }
 
     root.querySelector('#smu_lcd_t').textContent = curTrack.title;
@@ -1061,7 +1147,6 @@
       doc.getElementById('sum_music_full')?.remove();
       doc.getElementById('smu_chat_float')?.remove();
 
-      // 关键修复：打开瞬间用像素锁死主容器高度，软键盘弹出时绝对不会挤压头像和 iPod
       const lockedH = Math.max(win.innerHeight || 0, doc.documentElement.clientHeight || 0, 660);
 
       const root = doc.createElement('div');
@@ -1088,6 +1173,7 @@
             <div class="smu-av-slot">
               <div class="smu-av-box">
                 <div id="smu_p_av" class="smu-av dashed">${SVG.plus}</div>
+                <div id="smu_p_deco" class="smu-av-deco"></div>
               </div>
               <div id="smu_p_bbl" class="smu-bbl"></div>
             </div>
@@ -1150,7 +1236,7 @@
           </div>
 
           <div class="smu-ctrls">
-            <button id="smu_loop_btn" title="循环模式">${SVG.loop}</button>
+            <button id="smu_loop_btn" title="列表循环">${SVG.loopList}</button>
             <button id="smu_prev_btn">${SVG.prev}</button>
             <button id="smu_play_btn">${SVG.play}</button>
             <button id="smu_next_btn">${SVG.next}</button>
@@ -1209,9 +1295,9 @@
         else { audio.pause(); broadcastState('pause'); }
       };
       const step = d => {
-        const list = loadList(); if (!list.length) { openPlaylistSheet(); return; }
-        const i = list.findIndex(x => x.url === curTrack.url);
-        playTrack(list[(i + d + list.length) % list.length]);
+        const next = pickNextTrack(d);
+        if (!next) { openPlaylistSheet(); return; }
+        playTrack(next);
       };
 
       root.querySelector('#smu_close_btn').onclick = () => { chatFloat.remove(); root.remove(); };
@@ -1245,9 +1331,11 @@
       root.querySelector('#smu_w_prev').onclick = () => step(-1);
       root.querySelector('#smu_next_btn').onclick = () => step(1);
       root.querySelector('#smu_w_next').onclick = () => step(1);
-      root.querySelector('#smu_loop_btn').onclick = e => {
-        loopOne = !loopOne;
-        e.currentTarget.style.color = loopOne ? '#EF4444' : '#27272A';
+      root.querySelector('#smu_loop_btn').onclick = () => {
+        playMode = playMode === 'list' ? 'one' : (playMode === 'one' ? 'shuffle' : 'list');
+        const label = playMode === 'one' ? '单曲循环' : (playMode === 'shuffle' ? '随机播放' : '列表循环');
+        if (win.toastr) win.toastr.info(`已切换为：${label}`, '一起听歌');
+        updateUI();
       };
       root.querySelector('#smu_seek').onchange = e => {
         if (!audio.duration) return;
@@ -1283,4 +1371,24 @@
       appGrid.insertBefore(item, appGrid.firstChild);
     }
   }, 400);
+})();
+// 【末尾补丁：兑换头像框前二次确认，防误扣星星】
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_music_confirm_patch) return;
+  win.__st_sum_music_confirm_patch = true;
+
+  doc.addEventListener('click', function (e) {
+    const card = e.target && e.target.closest ? e.target.closest('#sum_mu_shop_ov .smu-shop-card') : null;
+    if (!card) return;
+    const m = (card.textContent || '').match(/(\d+)\s*星星兑换/);
+    if (!m) return;
+    const name = (card.children[1]?.textContent || '该头像框').trim();
+    if (!win.confirm(`确定花费 ${m[1]} 颗星星兑换「${name}」吗？`)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    }
+  }, true);
 })();
