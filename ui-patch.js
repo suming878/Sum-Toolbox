@@ -403,14 +403,17 @@
     hookToastr();
   }, 500);
 })();
-// Sum-Toolbox UI 补丁 v2.3：全浏览器全屏 + 纯白不透明带头像推送横幅 + 屏蔽蓝框
+// Sum-Toolbox UI 补丁 v2.5：全浏览器全屏 + 灵动岛胶囊推送 + 仅最后一条显示时间与「已读」
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_ui_patch_v23) return;
-  win.__st_sum_ui_patch_v23 = true;
+  if (win.__st_sum_ui_patch_v25) return;
+  win.__st_sum_ui_patch_v25 = true;
 
-  // 缓存好友头像表（从 play.js 的 IndexedDB 自动读取）
+  const K_MY_ID = 'st_sum_friend_myid_v1';
+  const myId = (() => { try { return win.localStorage.getItem(K_MY_ID) || ''; } catch (e) { return ''; } })();
+
+  // 缓存好友头像表
   let avatarMap = new Map();
   function refreshAvatarCache() {
     if (!win.indexedDB) return;
@@ -434,9 +437,9 @@
   refreshAvatarCache();
 
   function injectStyle() {
-    if (doc.getElementById('st_sum_ui_patch_css_v23')) return;
+    if (doc.getElementById('st_sum_ui_patch_css_v25')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_ui_patch_css_v23';
+    st.id = 'st_sum_ui_patch_css_v25';
     st.textContent = `
       /* 1. 彻底隐藏在线时长悬浮球 */
       #st_sum_online_pill { display: none !important; }
@@ -467,102 +470,155 @@
         overflow-y: auto !important; -webkit-overflow-scrolling: touch !important;
       }
 
-      /* 3. 纯白不透明、带真实头像的精致顶部推送弹窗 */
+      /* 3. 仅最后一条消息显示时间戳（其余全部隐藏） */
+      html body #st_sum_modal #sum_fr_msg_box > div.ig-row:not(:last-child) > div:last-child > span {
+        display: none !important;
+      }
+      html body #st_sum_modal #sum_fr_msg_box > div.ig-row:last-child > div:last-child > span {
+        display: block !important;
+        font-size: 10px !important;
+        color: #9CA3AF !important;
+        margin-top: 4px !important;
+      }
+
+      /* 4. iOS 灵动岛风格纯黑不透明胶囊推送 */
       #st_sum_ios_banner {
         position: fixed;
-        top: calc(env(safe-area-inset-top, 0px) + 10px);
+        top: calc(env(safe-area-inset-top, 0px) + 8px);
         left: 50%;
-        transform: translateX(-50%) translateY(-130%);
-        width: calc(100% - 28px);
-        max-width: 380px;
+        transform: translateX(-50%) translateY(-140%) scale(0.92);
+        width: auto;
+        min-width: 196px;
+        max-width: calc(100% - 36px);
         z-index: 9999999;
-        background: #FFFFFF !important;
-        color: #111827;
-        border: 1px solid #ECEEF2;
-        border-radius: 20px;
-        padding: 10px 14px 10px 11px;
-        box-shadow: 0 12px 32px rgba(17, 24, 39, 0.14), 0 2px 6px rgba(17, 24, 39, 0.06);
+        background: #141416 !important;
+        color: #FFFFFF;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 999px;
+        padding: 7px 16px 7px 8px;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24), 0 2px 8px rgba(0, 0, 0, 0.12);
         display: flex;
         align-items: center;
-        gap: 11px;
+        gap: 10px;
         opacity: 0;
         pointer-events: none;
-        transition: transform 0.3s cubic-bezier(.22, 1, .36, 1), opacity 0.22s ease;
+        transition: transform 0.34s cubic-bezier(.2, 1.15, .32, 1), opacity 0.22s ease;
         font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
         box-sizing: border-box;
       }
       #st_sum_ios_banner.show {
-        transform: translateX(-50%) translateY(0);
+        transform: translateX(-50%) translateY(0) scale(1);
         opacity: 1;
         pointer-events: auto;
       }
       .sum-bn-av {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        background: #18181B;
-        color: #FFFFFF;
-        overflow: hidden;
-        flex: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 15px;
-        font-weight: 700;
-        border: 1px solid rgba(0, 0, 0, 0.06);
+        width: 34px; height: 34px; border-radius: 50%;
+        background: #27272A; color: #FFFFFF; overflow: hidden; flex: none;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 13px; font-weight: 700;
       }
-      .sum-bn-av img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-      }
-      .sum-bn-body {
-        min-width: 0;
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      .sum-bn-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-      .sum-bn-title {
-        font-size: 13.5px;
-        font-weight: 700;
-        color: #111827;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .sum-bn-time {
-        font-size: 10.5px;
-        color: #9CA3AF;
-        flex: none;
-      }
-      .sum-bn-txt {
-        font-size: 12.5px;
-        color: #4B5563;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        line-height: 1.35;
-      }
+      .sum-bn-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .sum-bn-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+      .sum-bn-top { display: flex; align-items: center; gap: 8px; }
+      .sum-bn-title { font-size: 12.5px; font-weight: 600; color: #FFFFFF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .sum-bn-time { font-size: 10px; color: rgba(255, 255, 255, 0.45); flex: none; margin-left: auto; }
+      .sum-bn-txt { font-size: 12px; color: rgba(255, 255, 255, 0.78); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
     `;
     doc.head.appendChild(st);
   }
 
-  // 解析发送人名字、正文和对应头像
+  // ========== 轻量云端「已读」回执同步 ==========
+  let readClient = null;
+  const readByFriend = new Map(); // fid -> true/false
+  const lastMsgSig = new Map();   // fid -> 最后一条消息签名
+  const lastAckSent = new Map();  // fid -> 上次发送已读的时间
+
+  function initReadReceipt() {
+    if (!myId || !win.mqtt || readClient) return;
+    try {
+      readClient = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+        clientId: `sum_rd_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+        clean: true,
+        keepalive: 30,
+        reconnectPeriod: 4000
+      });
+      readClient.on('connect', () => {
+        readClient.subscribe(`st_sum_cloud_v6/read/${myId}`);
+      });
+      readClient.on('message', (topic, msg) => {
+        try {
+          const data = JSON.parse(msg.toString());
+          if (data && data.from && data.from !== myId) {
+            readByFriend.set(data.from, true);
+            syncLastMsgReadUI();
+          }
+        } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
+  function sendReadAck(fid) {
+    if (!readClient || !readClient.connected || !fid || fid === myId) return;
+    const now = Date.now();
+    if (now - (lastAckSent.get(fid) || 0) < 2500) return;
+    lastAckSent.set(fid, now);
+    try {
+      readClient.publish(`st_sum_cloud_v6/read/${fid}`, JSON.stringify({ from: myId, ts: now }), { qos: 0 });
+    } catch (e) {}
+  }
+
+  function syncLastMsgReadUI() {
+    const shell = doc.querySelector('.sfr-chat-shell');
+    const box = doc.getElementById('sum_fr_msg_box');
+    if (!shell || !box) return;
+    const fid = shell.dataset.fid;
+    if (!fid) return;
+
+    const rows = Array.from(box.children).filter(el => !el.classList.contains('sfr-chat-empty') && el.style.display !== 'none');
+    if (!rows.length) return;
+    const lastRow = rows[rows.length - 1];
+    const isMe = lastRow.classList.contains('ig-me') || lastRow.style.flexDirection === 'row-reverse';
+    const bbl = lastRow.lastElementChild?.firstElementChild;
+    const tEl = lastRow.lastElementChild?.querySelector('span');
+    if (!tEl) return;
+
+    const sig = `${rows.length}_${isMe ? '1' : '0'}_${(bbl?.textContent || '').slice(0, 12)}`;
+    const prevSig = lastMsgSig.get(fid);
+
+    if (sig !== prevSig) {
+      lastMsgSig.set(fid, sig);
+      if (isMe) {
+        // 刚发了新消息，重置为未读
+        readByFriend.set(fid, false);
+      } else {
+        // 看到对方发来的新消息，立刻回传「已读」
+        sendReadAck(fid);
+      }
+    } else if (!isMe) {
+      // 停留在对方聊天界面时定期确认已读
+      sendReadAck(fid);
+    }
+
+    // 渲染最后一条我方消息的「已读」标记
+    if (isMe) {
+      const rawT = (tEl.dataset.baseTime || tEl.textContent || '').replace(/\s*·\s*已读$/, '');
+      if (!tEl.dataset.baseTime || rawT !== tEl.dataset.baseTime) tEl.dataset.baseTime = rawT;
+      const isPending = rawT.includes('待送达') || rawT.includes('Pending');
+      if (!isPending && readByFriend.get(fid)) {
+        if (!tEl.textContent.includes('已读')) tEl.textContent = `${rawT} · 已读`;
+      } else {
+        if (tEl.textContent.includes('已读')) tEl.textContent = rawT;
+      }
+    }
+  }
+
+  // ========== 顶部灵动岛推送横幅 ==========
   function parseNotify(rawTitle, rawMsg) {
     const str = String(rawMsg || '').trim();
     let name = rawTitle === 'Sum群聊' ? '群聊消息' : '新消息';
     let body = str;
     let avatar = '';
 
-    // 匹配「★ 宿命：hello」或「宿命：hello」
     const chatMatch = str.match(/^(?:★\s*)?([^：:]{1,24})[：:]\s*([\s\S]+)$/);
     if (chatMatch) {
       name = chatMatch[1].trim();
@@ -572,13 +628,8 @@
       else if (body.startsWith('[RECALL:')) body = '撤回了一条消息';
       avatar = avatarMap.get(name) || '';
     } else {
-      // 匹配上线 / 戳一戳 / 点赞里的好友名
       for (const [fName, fAv] of avatarMap.entries()) {
-        if (str.includes(fName)) {
-          name = fName;
-          avatar = fAv;
-          break;
-        }
+        if (str.includes(fName)) { name = fName; avatar = fAv; break; }
       }
     }
     return { name, body, avatar };
@@ -594,16 +645,7 @@
     if (!el) {
       el = doc.createElement('div');
       el.id = 'st_sum_ios_banner';
-      el.innerHTML = `
-        <div class="sum-bn-av"></div>
-        <div class="sum-bn-body">
-          <div class="sum-bn-top">
-            <span class="sum-bn-title"></span>
-            <span class="sum-bn-time">刚刚</span>
-          </div>
-          <div class="sum-bn-txt"></div>
-        </div>
-      `;
+      el.innerHTML = `<div class="sum-bn-av"></div><div class="sum-bn-body"><div class="sum-bn-top"><span class="sum-bn-title"></span><span class="sum-bn-time">刚刚</span></div><div class="sum-bn-txt"></div></div>`;
       el.onclick = () => el.classList.remove('show');
       doc.body.appendChild(el);
     }
@@ -621,8 +663,8 @@
   win.sumNotify = (msg) => showTopBanner('Sum好友联机', msg);
 
   function hookToastr() {
-    if (!win.toastr || win.toastr.__sumBannerHookedV23) return;
-    win.toastr.__sumBannerHookedV23 = true;
+    if (!win.toastr || win.toastr.__sumBannerHookedV25) return;
+    win.toastr.__sumBannerHookedV25 = true;
     ['info', 'success'].forEach(fn => {
       const orig = win.toastr[fn];
       if (typeof orig !== 'function') return;
@@ -641,5 +683,7 @@
     injectStyle();
     doc.getElementById('st_sum_online_pill')?.remove();
     hookToastr();
-  }, 500);
+    initReadReceipt();
+    syncLastMsgReadUI();
+  }, 400);
 })();
