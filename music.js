@@ -1,11 +1,11 @@
 // ==========================================================================
-// 🎵 【Sum工具箱独立模块：music.js v3.0 · 纯白 iPod Classic + 网易云歌单导入 + 邀请好友】
+// 🎵 【Sum工具箱独立模块：music.js v3.1 · 纯白 iPod Classic + 极简底部栏 + 网易云导入】
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_music_v3) return;
-  win.__st_sum_music_v3 = true;
+  if (win.__st_sum_music_v31) return;
+  win.__st_sum_music_v31 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PLAYLIST = 'st_sum_music_playlist_v3';
@@ -48,17 +48,22 @@
 
   const SVG = {
     down: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
-    dots: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>`,
+    dotsV: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>`,
+    dotsH: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>`,
     star: `<svg width="13" height="13" viewBox="0 0 24 24" fill="#F59E0B" stroke="#F59E0B" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
-    music: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
-    play: `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>`,
-    pause: `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>`,
+    music: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+    play: `<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>`,
+    pause: `<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>`,
     prev: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2.4" height="16" rx="1"/></svg>`,
     next: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="16.6" y="4" width="2.4" height="16" rx="1"/></svg>`,
-    loop: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`,
-    list: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>`,
-    chat: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.5 1.3 4.8 3.4 6.3-.2 1.2-.8 2.4-1.4 3.1 1.6-.1 3.3-.7 4.4-1.4 1.1.3 2.3.5 3.6.5 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></svg>`,
-    heart: `<svg width="20" height="20" viewBox="0 0 24 24" fill="#EF4444" stroke="#EF4444" stroke-width="1.6"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`,
+    wPrev: `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="5" width="2.5" height="14"/><polygon points="13 12 21 5 21 19"/><polygon points="5.5 12 13.5 5 13.5 19"/></svg>`,
+    wNext: `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="18.5" y="5" width="2.5" height="14"/><polygon points="11 12 3 5 3 19"/><polygon points="18.5 12 10.5 5 10.5 19"/></svg>`,
+    wPlay: `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="3 5 13 12 3 19"/><rect x="15" y="5" width="2.5" height="14"/><rect x="19" y="5" width="2.5" height="14"/></svg>`,
+    loop: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`,
+    list: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>`,
+    chatFill: `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.5 1.3 4.8 3.4 6.3-.2 1.2-.8 2.4-1.4 3.1 1.6-.1 3.3-.7 4.4-1.4 1.1.3 2.3.5 3.6.5 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></svg>`,
+    chatLine: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`,
+    heart: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`,
     plus: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`
   };
 
@@ -71,7 +76,7 @@
     doc.body.appendChild(audio);
   }
 
-  let client = null, curRoom = '', partner = null, isRemote = false, loopOne = false;
+  let client = null, curRoom = '', partner = null, isRemote = false, loopOne = false, liked = false;
   let curTrack = { title: '未播放歌曲', artist: '点右下角导入网易云歌单', cover: '', url: '' };
 
   function loadMQTT(cb) {
@@ -91,7 +96,7 @@
     if (client) return;
     loadMQTT(() => {
       client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-        clientId: `sum_mu3_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+        clientId: `sum_mu31_${myId}_${Math.random().toString(16).slice(2, 6)}`,
         clean: true, keepalive: 30, reconnectPeriod: 3000
       });
       client.on('connect', () => {
@@ -159,7 +164,6 @@
     updateUI();
   }
 
-  // 自动切下一首
   audio.addEventListener('ended', () => {
     if (loopOne) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
     const list = loadList(); if (!list.length) return;
@@ -167,7 +171,6 @@
     playTrack(list[(idx + 1) % list.length]);
   });
 
-  // 累计听歌时长
   win.setInterval(() => {
     if (!audio.paused && partner && partner.id) {
       const stats = loadStats();
@@ -189,44 +192,44 @@
   }
 
   function injectCSS() {
-    if (doc.getElementById('sum_music_v3_css')) return;
+    if (doc.getElementById('sum_music_v31_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_music_v3_css';
+    st.id = 'sum_music_v31_css';
     st.textContent = `
       #sum_music_full {
-        position: fixed; inset: 0; z-index: 999998; background: #FAFBFD;
+        position: fixed; inset: 0; z-index: 999998; background: #F9FAFC;
         display: flex; flex-direction: column; justify-content: space-between;
-        padding: calc(env(safe-area-inset-top, 0px) + 10px) 20px calc(env(safe-area-inset-bottom, 0px) + 16px);
+        padding: calc(env(safe-area-inset-top, 0px) + 10px) 22px calc(env(safe-area-inset-bottom, 0px) + 14px);
         font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
         box-sizing: border-box; overflow: hidden;
       }
       .smu-top { display: flex; align-items: center; justify-content: space-between; flex: none; }
       .smu-icon-btn { width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-      .smu-star-pill { display: inline-flex; align-items: center; gap: 5px; background: #F1F3F6; border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 700; color: #374151; }
-      .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; margin-top: -4px; }
-      .smu-av-pair { display: flex; align-items: center; justify-content: center; gap: 18px; }
+      .smu-star-pill { display: inline-flex; align-items: center; gap: 5px; background: #EFF1F5; border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 700; color: #374151; }
+      .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; margin-top: -6px; }
+      .smu-av-pair { display: flex; align-items: center; justify-content: center; gap: 16px; }
       .smu-av {
-        width: 56px; height: 56px; border-radius: 50%; background: #F3F4F6;
+        width: 54px; height: 54px; border-radius: 50%; background: #F3F4F6;
         border: 2.5px solid #FFF; overflow: hidden; display: flex; align-items: center; justify-content: center;
-        font-size: 18px; font-weight: 700; color: #6B7280; box-shadow: 0 6px 18px rgba(17,24,39,.09); cursor: pointer;
+        font-size: 17px; font-weight: 700; color: #6B7280; box-shadow: 0 6px 18px rgba(17,24,39,.08); cursor: pointer;
       }
-      .smu-av.dashed { border: 1.8px dashed #D1D5DB; box-shadow: none; background: #FFF; }
+      .smu-av.dashed { border: 1.6px dashed #D1D5DB; box-shadow: none; background: #FFF; }
       .smu-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-      .smu-dur { font-size: 12px; color: #9CA3AF; }
+      .smu-dur { font-size: 12px; color: #9CA3AF; letter-spacing: .2px; }
 
-      /* 复古纯白 iPod Classic 机身 */
-      .smu-ipod-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 8px 0; }
+      /* 纯白复古 iPod Classic 机身 */
+      .smu-ipod-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 6px 0; }
       .smu-ipod {
-        width: 214px; height: 332px; border-radius: 22px;
+        width: 212px; height: 326px; border-radius: 22px;
         background: linear-gradient(145deg, #FFFFFF 0%, #F4F5F7 100%);
         border: 1px solid #E5E7EB;
-        box-shadow: 0 22px 45px rgba(17, 24, 39, 0.13), inset 0 2px 3px #FFFFFF, inset 0 -3px 6px rgba(0, 0, 0, 0.04);
+        box-shadow: 0 22px 44px rgba(17, 24, 39, 0.11), inset 0 2px 3px #FFFFFF, inset 0 -3px 6px rgba(0, 0, 0, 0.04);
         padding: 15px 14px 18px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-        box-sizing: border-box; position: relative;
+        box-sizing: border-box;
       }
       .smu-lcd {
-        width: 100%; height: 128px; border-radius: 7px; background: #FFFFFF;
-        border: 2px solid #27272A; box-shadow: inset 0 1px 4px rgba(0,0,0,.15);
+        width: 100%; height: 124px; border-radius: 7px; background: #FFFFFF;
+        border: 2px solid #27272A; box-shadow: inset 0 1px 4px rgba(0,0,0,.14);
         display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
       }
       .smu-lcd-bar {
@@ -239,21 +242,21 @@
       .smu-bat i { display: block; width: 80%; height: 100%; background: #22C55E; }
       .smu-lcd-main { flex: 1; display: flex; align-items: center; gap: 8px; padding: 8px; min-height: 0; }
       .smu-lcd-cov {
-        width: 60px; height: 60px; border-radius: 3px; background: #F3F4F6;
+        width: 58px; height: 58px; border-radius: 3px; background: #F3F4F6;
         overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center;
-        color: #9CA3AF; box-shadow: 0 2px 6px rgba(0,0,0,.12);
+        color: #9CA3AF; box-shadow: 0 2px 6px rgba(0,0,0,.1);
       }
       .smu-lcd-cov img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .smu-lcd-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
       .smu-lcd-t { font-size: 11px; font-weight: 700; color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .smu-lcd-a { font-size: 9.5px; color: #6B7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .smu-lcd-foot { padding: 0 8px 6px; display: flex; align-items: center; gap: 5px; font-size: 8px; color: #6B7280; }
-      .smu-lcd-prog { flex: 1; height: 6px; background: #E5E7EB; border-radius: 2px; overflow: hidden; }
+      .smu-lcd-prog { flex: 1; height: 5px; background: #E5E7EB; border-radius: 2px; overflow: hidden; }
       .smu-lcd-prog-fill { height: 100%; width: 0%; background: linear-gradient(180deg, #60A5FA 0%, #2563EB 100%); }
 
-      /* iPod 圆形转盘 */
+      /* iPod 圆形转盘（纯 SVG 图标，零 Emoji） */
       .smu-wheel {
-        width: 142px; height: 142px; border-radius: 50%; background: #ECEEF2;
+        width: 140px; height: 140px; border-radius: 50%; background: #ECEEF2;
         border: 1px solid #E2E4E9; position: relative;
         display: flex; align-items: center; justify-content: center;
         box-shadow: inset 0 2px 5px rgba(0,0,0,.04);
@@ -261,33 +264,59 @@
       .smu-w-btn {
         position: absolute; background: transparent; border: none; color: #9CA3AF;
         font-size: 9px; font-weight: 700; letter-spacing: .5px; cursor: pointer;
-        padding: 8px; display: flex; align-items: center; justify-content: center;
+        padding: 9px; display: flex; align-items: center; justify-content: center;
       }
       .smu-w-btn:active { color: #111827; }
-      .smu-w-top { top: 4px; }
-      .smu-w-bot { bottom: 4px; }
-      .smu-w-left { left: 4px; }
-      .smu-w-right { right: 4px; }
+      .smu-w-top { top: 3px; }
+      .smu-w-bot { bottom: 3px; }
+      .smu-w-left { left: 3px; }
+      .smu-w-right { right: 3px; }
       .smu-w-center {
-        width: 50px; height: 50px; border-radius: 50%; background: #FFFFFF;
+        width: 48px; height: 48px; border-radius: 50%; background: #FFFFFF;
         border: 1px solid #E5E7EB; box-shadow: inset 0 1px 3px rgba(0,0,0,.05); cursor: pointer;
       }
 
-      /* 底部歌曲信息与控制栏 */
-      .smu-bottom { flex: none; display: flex; flex-direction: column; gap: 12px; }
-      .smu-info-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      /* 精致极简底部播放区 */
+      .smu-bottom { flex: none; display: flex; flex-direction: column; gap: 14px; }
+      .smu-info-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .smu-info-l { min-width: 0; flex: 1; }
       .smu-title-line { display: flex; align-items: center; gap: 6px; }
-      .smu-song-name { font-size: 17px; font-weight: 700; color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .smu-vip-tag { font-size: 9.5px; font-weight: 700; color: #9CA3AF; background: #ECEEF2; padding: 1px 5px; border-radius: 4px; flex: none; }
-      .smu-artist { font-size: 13px; color: #6B7280; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .smu-info-r { display: flex; align-items: center; gap: 14px; flex: none; }
+      .smu-song-name { font-size: 18px; font-weight: 700; color: #1F2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .smu-vip-tag { font-size: 9.5px; font-weight: 700; color: #9CA3AF; background: #ECEEF2; padding: 1.5px 5px; border-radius: 4px; flex: none; }
+      .smu-artist { font-size: 13px; color: #6B7280; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .smu-info-r { display: flex; align-items: center; gap: 12px; flex: none; }
       .smu-chat-fab { width: 38px; height: 38px; border-radius: 50%; background: #ECEEF2; color: #4B5563; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-      .smu-seek-box { display: flex; flex-direction: column; gap: 4px; }
-      .smu-seek-box input { width: 100%; accent-color: #18181B; height: 4px; margin: 0; }
-      .smu-time-row { display: flex; justify-content: space-between; font-size: 10.5px; color: #9CA3AF; }
-      .smu-ctrls { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 4px; color: #1F2937; }
+
+      /* 自定义极细进度条（彻底替代丑陋原生滑块） */
+      .smu-seek-box { display: flex; flex-direction: column; gap: 6px; }
+      .smu-prog-wrap { position: relative; height: 18px; display: flex; align-items: center; }
+      .smu-prog-track { position: relative; width: 100%; height: 3px; background: #E5E7EB; border-radius: 99px; }
+      .smu-prog-fill { position: absolute; left: 0; top: 0; height: 100%; width: 0%; background: #374151; border-radius: 99px; }
+      .smu-prog-thumb {
+        position: absolute; top: 50%; left: 0%; transform: translate(-50%, -50%);
+        width: 8px; height: 8px; border-radius: 50%; background: #1F2937;
+        box-shadow: 0 1px 4px rgba(0,0,0,.25); pointer-events: none;
+      }
+      .smu-seek-real { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+      .smu-time-row { display: flex; justify-content: space-between; font-size: 10.5px; color: #9CA3AF; font-variant-numeric: tabular-nums; }
+
+      .smu-ctrls { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; color: #27272A; }
       .smu-ctrls button { background: transparent; border: none; color: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 6px; }
+
+      /* 最底部极简切换胶囊 */
+      .smu-foot-bar { display: flex; align-items: center; justify-content: center; position: relative; padding-top: 2px; }
+      .smu-seg {
+        display: inline-flex; align-items: center; background: #FFFFFF;
+        border: 1px solid #ECEEF2; border-radius: 99px; padding: 2px;
+        box-shadow: 0 2px 8px rgba(17,24,39,.04);
+      }
+      .smu-seg-btn {
+        width: 46px; height: 26px; border-radius: 99px; border: none;
+        background: transparent; color: #9CA3AF; display: flex; align-items: center; justify-content: center; cursor: pointer;
+      }
+      .smu-seg-btn.active { background: #ECEEF2; color: #1F2937; }
+      .smu-foot-more { position: absolute; right: 2px; background: transparent; border: none; color: #9CA3AF; padding: 6px; cursor: pointer; display: flex; }
+
       .smu-sheet-ov { position: fixed; inset: 0; z-index: 999999; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
       .smu-sheet { width: 100%; max-height: 80%; background: #FFF; border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom,0px)); display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; overflow-y: auto; }
       #sum_mu_inv_banner {
@@ -314,7 +343,7 @@
           <div style="font-size:12px;color:#4B5563;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${d.track || '快来和我一起听歌吧'}</div>
         </div>
         <button id="smu_inv_acc" style="background:#18181B;color:#FFF;border:none;border-radius:99px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;flex:none;">接受</button>
-        <button id="smu_inv_ign" style="background:#F3F4F6;color:#6B7280;border:none;border-radius:99px;padding:6px 10px;font-size:12px;cursor:pointer;flex:none;">✕</button>
+        <button id="smu_inv_ign" style="background:#F3F4F6;color:#6B7280;border:none;border-radius:99px;padding:6px 10px;font-size:12px;cursor:pointer;flex:none;">关闭</button>
       `;
       doc.body.appendChild(el);
       el.querySelector('#smu_inv_ign').onclick = () => el.remove();
@@ -346,7 +375,6 @@
     });
   }
 
-  // 一键导入网易云歌单（支持分享链接或纯歌单 ID）
   async function importNeteasePlaylist(rawInput, statusEl, onDone) {
     const m = String(rawInput || '').match(/id=(\d+)/) || String(rawInput || '').match(/(\d{6,})/);
     if (!m) { statusEl.textContent = '未识别到歌单 ID，请粘贴网易云歌单分享链接'; return; }
@@ -432,7 +460,7 @@
         const active = curTrack.url === it.url;
         const row = doc.createElement('div');
         row.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:9px 11px;border-radius:11px;background:${active ? '#18181B' : '#F7F8FA'};color:${active ? '#FFF' : '#111827'};cursor:pointer;gap:8px;`;
-        row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.title}</div><div style="font-size:10.5px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.artist || ''}</div></div><span class="mu-del" style="font-size:11px;opacity:.6;padding:2px 6px;">✕</span>`;
+        row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.title}</div><div style="font-size:10.5px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.artist || ''}</div></div><span class="mu-del" style="font-size:12px;opacity:.6;padding:2px 6px;">×</span>`;
         row.onclick = e => {
           if (e.target.classList.contains('mu-del')) {
             const next = loadList(); next.splice(idx, 1); saveList(next); renderList(); return;
@@ -498,8 +526,10 @@
     root.querySelector('#smu_lcd_cur').textContent = fmtTime(audio.currentTime);
     root.querySelector('#smu_lcd_rem').textContent = audio.duration ? `-${fmtTime(audio.duration - audio.currentTime)}` : '-00:00';
 
-    const pct = audio.duration ? Math.round((audio.currentTime / audio.duration) * 100) : 0;
-    root.querySelector('#smu_seek').value = pct;
+    const pct = audio.duration ? Math.min(100, Math.max(0, (audio.currentTime / audio.duration) * 100)) : 0;
+    root.querySelector('#smu_seek').value = Math.round(pct);
+    root.querySelector('#smu_prog_fill').style.width = `${pct}%`;
+    root.querySelector('#smu_prog_thumb').style.left = `${pct}%`;
     root.querySelector('#smu_lcd_fill').style.width = `${pct}%`;
   }
 
@@ -519,7 +549,7 @@
           <button id="smu_close_btn" class="smu-icon-btn">${SVG.down}</button>
           <div style="display:flex;align-items:center;gap:6px;">
             <span class="smu-star-pill">${SVG.star}<span id="smu_star_cnt">1</span></span>
-            <button id="smu_more_btn" class="smu-icon-btn">${SVG.dots}</button>
+            <button id="smu_more_btn" class="smu-icon-btn">${SVG.dotsV}</button>
           </div>
         </div>
 
@@ -551,9 +581,9 @@
 
             <div class="smu-wheel">
               <button id="smu_w_menu" class="smu-w-btn smu-w-top">MENU</button>
-              <button id="smu_w_prev" class="smu-w-btn smu-w-left">⏮</button>
-              <button id="smu_w_next" class="smu-w-btn smu-w-right">⏭</button>
-              <button id="smu_w_play" class="smu-w-btn smu-w-bot">⏯</button>
+              <button id="smu_w_prev" class="smu-w-btn smu-w-left">${SVG.wPrev}</button>
+              <button id="smu_w_next" class="smu-w-btn smu-w-right">${SVG.wNext}</button>
+              <button id="smu_w_play" class="smu-w-btn smu-w-bot">${SVG.wPlay}</button>
               <button id="smu_w_ok" class="smu-w-center"></button>
             </div>
           </div>
@@ -566,13 +596,19 @@
               <div id="smu_artist_name" class="smu-artist">${curTrack.artist} ></div>
             </div>
             <div class="smu-info-r">
-              <button id="smu_chat_btn" class="smu-chat-fab" title="返回聊天">${SVG.chat}</button>
-              <button id="smu_heart_btn" class="smu-icon-btn" title="邀请好友">${SVG.heart}</button>
+              <button id="smu_chat_btn" class="smu-chat-fab" title="返回聊天">${SVG.chatFill}</button>
+              <button id="smu_heart_btn" class="smu-icon-btn" title="喜欢">${SVG.heart}</button>
             </div>
           </div>
 
           <div class="smu-seek-box">
-            <input id="smu_seek" type="range" min="0" max="100" value="0">
+            <div class="smu-prog-wrap">
+              <div class="smu-prog-track">
+                <div id="smu_prog_fill" class="smu-prog-fill"></div>
+                <div id="smu_prog_thumb" class="smu-prog-thumb"></div>
+              </div>
+              <input id="smu_seek" type="range" min="0" max="100" value="0" class="smu-seek-real">
+            </div>
             <div class="smu-time-row"><span id="smu_cur_t">00:00</span><span id="smu_tot_t">00:00</span></div>
           </div>
 
@@ -582,6 +618,14 @@
             <button id="smu_play_btn">${SVG.play}</button>
             <button id="smu_next_btn">${SVG.next}</button>
             <button id="smu_list_btn" title="歌单与导入">${SVG.list}</button>
+          </div>
+
+          <div class="smu-foot-bar">
+            <div class="smu-seg">
+              <button class="smu-seg-btn active" type="button">${SVG.music}</button>
+              <button id="smu_seg_chat" class="smu-seg-btn" type="button" title="返回聊天">${SVG.chatLine}</button>
+            </div>
+            <button id="smu_foot_more" class="smu-foot-more" type="button">${SVG.dotsH}</button>
           </div>
         </div>
       `;
@@ -600,11 +644,20 @@
 
       root.querySelector('#smu_close_btn').onclick = () => root.remove();
       root.querySelector('#smu_chat_btn').onclick = () => root.remove();
+      root.querySelector('#smu_seg_chat').onclick = () => root.remove();
       root.querySelector('#smu_more_btn').onclick = openPlaylistSheet;
+      root.querySelector('#smu_foot_more').onclick = openPlaylistSheet;
       root.querySelector('#smu_list_btn').onclick = openPlaylistSheet;
       root.querySelector('#smu_w_menu').onclick = openPlaylistSheet;
       root.querySelector('#smu_p_av').onclick = openFriendPicker;
-      root.querySelector('#smu_heart_btn').onclick = openFriendPicker;
+      root.querySelector('#smu_heart_btn').onclick = e => {
+        liked = !liked;
+        const svgEl = e.currentTarget.querySelector('svg');
+        if (svgEl) {
+          svgEl.setAttribute('fill', liked ? '#EF4444' : 'none');
+          svgEl.setAttribute('stroke', liked ? '#EF4444' : 'currentColor');
+        }
+      };
       root.querySelector('#smu_play_btn').onclick = togglePlay;
       root.querySelector('#smu_w_play').onclick = togglePlay;
       root.querySelector('#smu_w_ok').onclick = togglePlay;
@@ -614,7 +667,7 @@
       root.querySelector('#smu_w_next').onclick = () => step(1);
       root.querySelector('#smu_loop_btn').onclick = e => {
         loopOne = !loopOne;
-        e.currentTarget.style.color = loopOne ? '#EF4444' : '#1F2937';
+        e.currentTarget.style.color = loopOne ? '#EF4444' : '#27272A';
       };
       root.querySelector('#smu_seek').onchange = e => {
         if (!audio.duration) return;
@@ -625,7 +678,6 @@
     });
   }
 
-  // 挂载到私聊「+」号抽屉 和 主页「App」网格
   win.setInterval(() => {
     const tools = doc.querySelector('.sfr-chat-tools');
     if (tools && !doc.getElementById('sum_fr_music_btn')) {
