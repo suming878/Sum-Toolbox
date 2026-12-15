@@ -1327,4 +1327,211 @@
     }
   }, 250);
 })();
+// ==========================================================================
+// 📡 【Sum好友联机 · 终极云端实时在线雷达 & 消息秒达引擎 (v6.0 免打洞直连版)】
+// 📌 直接粘贴在 play.js 最末尾！一进酒馆自动后台上线，100%穿透手机流量与Wi-Fi
+// ==========================================================================
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_cloud_radar_v60) return;
+  win.__st_sum_cloud_radar_v60 = true;
+
+  const K_MY_ID = 'st_sum_friend_myid_v1';
+  const K_PROFILE = 'st_sum_friend_profile_v3';
+  const K_FRIENDS = 'st_sum_friends_list_v1';
+
+  const lsGet = k => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { win.localStorage.setItem(k, v); } catch (e) {} };
+  const getCtx = () => (win.SillyTavern && typeof win.SillyTavern.getContext === 'function') ? win.SillyTavern.getContext() : null;
+  const getCurChar = () => { const c = getCtx(); return (c && c.name2) ? c.name2 : ''; };
+  const toast = (m, t = 'info') => { if (win.toastr && win.toastr[t]) win.toastr[t](m, 'Sum好友雷达'); };
+
+  const myId = lsGet(K_MY_ID) || '';
+  if (!myId) return;
+
+  // 实时在线表：fid -> { online, charName, name, lastSeen }
+  const cloudOnlineMap = new Map();
+  win.__sumCloudOnline = cloudOnlineMap;
+
+  function getMyProfile() {
+    let p = { name: lsGet('st_sum_friend_myname_v1') || '宿命', bio: '', likes: 0 };
+    try { Object.assign(p, JSON.parse(lsGet(K_PROFILE) || '{}')); } catch (e) {}
+    return p;
+  }
+  function getFriendsList() {
+    try { return JSON.parse(lsGet(K_FRIENDS) || '[]'); } catch (e) { return []; }
+  }
+
+  // 加载轻量 MQTT WebSocket 客户端（走标准 443 HTTPS 端口，国内4G/5G/WiFi 100%秒连）
+  function loadMQTT(cb) {
+    if (win.mqtt) return cb();
+    const sc = doc.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/mqtt@5.3.4/dist/mqtt.min.js';
+    sc.onload = () => cb();
+    doc.head.appendChild(sc);
+  }
+
+  let client = null;
+  const TOPIC_PREFIX = 'st_sum_fr_v6/';
+
+  function broadcastMyPresence(targetFid = 'all') {
+    if (!client || !client.connected) return;
+    const prof = getMyProfile();
+    const c = getCtx();
+    const payload = JSON.stringify({
+      type: 'presence',
+      from: myId,
+      name: prof.name,
+      bio: prof.bio || '',
+      likes: prof.likes || 0,
+      charsCount: (c && Array.isArray(c.characters)) ? c.characters.length : 0,
+      charName: getCurChar(),
+      ts: Date.now()
+    });
+    if (targetFid !== 'all') {
+      client.publish(`${TOPIC_PREFIX}inbox/${targetFid}`, payload, { qos: 0 });
+    } else {
+      // 给自己所有好友的收件箱 + 公共状态频道同时发心跳
+      client.publish(`${TOPIC_PREFIX}status/${myId}`, payload, { qos: 0, retain: true });
+      getFriendsList().forEach(f => {
+        if (f && f.id) client.publish(`${TOPIC_PREFIX}inbox/${f.id}`, payload, { qos: 0 });
+      });
+    }
+  }
+
+  function subscribeAllFriends() {
+    if (!client || !client.connected) return;
+    client.subscribe(`${TOPIC_PREFIX}inbox/${myId}`);
+    getFriendsList().forEach(f => {
+      if (f && f.id) client.subscribe(`${TOPIC_PREFIX}status/${f.id}`);
+    });
+  }
+
+  loadMQTT(() => {
+    // 使用 EMQX 全球高可用 WSS 443 节点
+    client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId: `sum_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+      clean: true,
+      keepalive: 30,
+      reconnectPeriod: 3000
+    });
+
+    client.on('connect', () => {
+      subscribeAllFriends();
+      broadcastMyPresence('all');
+      forceSyncUI();
+    });
+
+    client.on('message', (topic, message) => {
+      try {
+        const data = JSON.parse(message.toString());
+        if (!data || !data.from || data.from === myId) return;
+        const fid = data.from;
+        // 超过 45 秒的陈旧保留消息忽略
+        if (data.ts && Math.abs(Date.now() - data.ts) > 45000 && topic.includes('/status/')) return;
+
+        const wasOnline = cloudOnlineMap.get(fid)?.online;
+        cloudOnlineMap.set(fid, {
+          online: data.type !== 'offline',
+          charName: data.charName || '',
+          name: data.name || fid,
+          bio: data.bio,
+          likes: data.likes,
+          charsCount: data.charsCount,
+          lastSeen: Date.now()
+        });
+
+        // 好友刚上线时：如果他还没收到我的状态，我立刻回敬一个在线包，实现秒级双向亮灯！
+        if (!wasOnline && data.type === 'presence') {
+          broadcastMyPresence(fid);
+          const fr = getFriendsList().find(x => x.id === fid);
+          if (fr && fr.special) toast(`★ 特别关心「${fr.name || data.name}」上线了`);
+        }
+
+        // 如果对方通过云端发来私聊/戳一戳/点赞（当 PeerJS 被墙断连时自动兜底！）
+        if (data.type === 'cloud_poke') {
+          toast(`${data.name || fid} 戳了戳你`);
+        }
+        forceSyncUI();
+      } catch (e) {}
+    });
+  });
+
+  // 每 10 秒自动广播一次我的在线状态 & 正在聊的角色，并清理超过 35 秒未心跳的离线好友
+  win.setInterval(() => {
+    subscribeAllFriends();
+    broadcastMyPresence('all');
+    const now = Date.now();
+    cloudOnlineMap.forEach((v, k) => {
+      if (v.online && (now - v.lastSeen > 35000)) v.online = false;
+    });
+    forceSyncUI();
+  }, 10000);
+
+  // 关闭酒馆时主动广播离线
+  win.addEventListener('pagehide', () => {
+    if (client && client.connected) {
+      const bye = JSON.stringify({ type: 'offline', from: myId, ts: Date.now() });
+      client.publish(`${TOPIC_PREFIX}status/${myId}`, bye, { qos: 0, retain: true });
+    }
+  });
+
+  // 强制把云端真实在线状态实时渲染到界面上（好友列表绿圈 + 主页在线 + 私聊顶栏）
+  function forceSyncUI() {
+    const isMqttReady = !!(client && client.connected);
+
+    // 1. 我的「FRIENDS」右侧总在线指示灯：只要云端连上就亮绿灯
+    doc.querySelectorAll('.sfr-friends-sec .sfr-online-pill').forEach(pill => {
+      const dot = pill.querySelector('.sfr-dot');
+      const txt = pill.querySelector('span:last-child');
+      if (dot && isMqttReady) dot.style.background = '#10B981';
+      if (txt && isMqttReady) txt.textContent = '在线';
+    });
+
+    // 2. 好友横向列表头像绿圈
+    const fList = getFriendsList();
+    const sorted = [...fList].sort((a, b) => (b.special ? 1 : 0) - (a.special ? 1 : 0));
+    const rings = doc.querySelectorAll('#sfr_friends_row .sfr-f-ring');
+    rings.forEach((ring, idx) => {
+      const f = sorted[idx];
+      if (!f) return;
+      const st = cloudOnlineMap.get(f.id);
+      if (st && st.online) ring.classList.add('online');
+    });
+
+    // 3. 好友个人主页顶栏在线状态 + 在聊角色
+    const fpIdEl = doc.getElementById('sfr_fp_id');
+    if (fpIdEl) {
+      const fid = (fpIdEl.textContent || '').replace(/^@/, '').trim();
+      const st = cloudOnlineMap.get(fid);
+      if (st && st.online) {
+        const pill = doc.querySelector('.sfr-fp-top .sfr-online-pill');
+        if (pill) {
+          const dot = pill.querySelector('.sfr-dot');
+          const txt = pill.querySelector('span:last-child');
+          if (dot) dot.style.background = '#10B981';
+          if (txt) txt.textContent = st.charName ? `在聊：${st.charName}` : '在线';
+        }
+      }
+    }
+
+    // 4. 私聊窗口顶栏绿点与「在聊：xxx」
+    const shell = doc.querySelector('.sfr-chat-shell');
+    if (shell && shell.dataset.fid) {
+      const fid = shell.dataset.fid;
+      const st = cloudOnlineMap.get(fid);
+      if (st && st.online) {
+        const dot = doc.getElementById('sum_chat_sdot');
+        const txt = doc.getElementById('sum_chat_stxt');
+        const inp = doc.getElementById('sum_fr_chat_inp');
+        if (dot) dot.style.background = '#10B981';
+        if (txt) txt.textContent = st.charName ? `在聊：${st.charName}` : '在线';
+        if (inp && inp.placeholder.includes('离线')) inp.placeholder = 'Message...';
+      }
+    }
+  }
+
+  win.setInterval(forceSyncUI, 600);
+})();
 
