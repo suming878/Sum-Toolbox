@@ -1,31 +1,18 @@
 // ==========================================================================
-// 👥💬 【Sum工具箱独立模块：play.js v5.1 完整稳定版】
-// 包含：极速STUN联机修复 / 真实在线绿灯 / 离线补发 / Ins合并气泡 / 外观壁纸 / 引用撤回删除
+// ☁️💬 【Sum工具箱独立模块：play.js v6.0 免费云端直连版（免服务器）】
+// 包含：云端秒连(无视5G/WiFi/梯子) / 真实在线绿圈 / 资料同步 / 离线补发 / Ins合并气泡 / 外观壁纸 / 引用撤回删除
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_friends_v51) return;
-  win.__st_sum_friends_v51 = true;
+  if (win.__st_sum_friends_v60) return;
+  win.__st_sum_friends_v60 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PROFILE = 'st_sum_friend_profile_v3';
   const K_FRIENDS = 'st_sum_friends_list_v1';
   const K_THEME = 'st_sum_fr_theme_v31';
-
-  // 国内 + 国际高速 STUN 节点，秒连不卡顿
-  const PEER_CONFIG = {
-    debug: 0,
-    pingInterval: 5000,
-    config: {
-      iceServers: [
-        { urls: 'stun:stun.qq.com:3478' },
-        { urls: 'stun:stun.miwifi.com:3478' },
-        { urls: 'stun:stun.cloudflare.com:3478' },
-        { urls: 'stun:stun.l.google.com:19302' }
-      ]
-    }
-  };
+  const TOPIC_PRE = 'st_sum_cloud_v6/';
 
   const svg = (path, size = 14, fill = 'none', sw = 1.75) =>
     `<svg class="sfr-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
@@ -176,15 +163,6 @@
     lsSet(K_FRIENDS, JSON.stringify(full.map(f => ({ ...f, avatar: '', banner: '' }))));
   }
 
-  (async function hydrateFromIDB() {
-    const savedProf = await idbGet('profile_full');
-    if (savedProf && typeof savedProf === 'object') profile = Object.assign(profile, savedProf);
-    const savedFriends = await idbGet('friends_full');
-    if (Array.isArray(savedFriends) && savedFriends.length) friends = savedFriends;
-    refreshFriendsUI();
-    conns.forEach(c => sendHello(c));
-  })();
-
   function processImage(file, maxW, maxH, quality, squareCrop, cb) {
     const reader = new FileReader();
     reader.onload = () => {
@@ -226,63 +204,111 @@
     });
   }
 
-  // ========== 2. PeerJS 稳定联机与真实在线同步 ==========
-  let peer = null, roomHostPeer = null, isPeerOnline = false, currentRoomCode = '', roomStatusText = '';
-  const conns = new Map(), onlineMeta = new Map(), connectingAt = new Map();
+  // ========== 2. 免费云端引擎（EMQX WSS 443，100% 穿透手机网络与梯子） ==========
+  let mqttClient = null;
+  let isCloudOnline = false;
+  let currentRoomCode = '', roomStatusText = '';
+  const onlineMeta = new Map(); // fid -> { online, charName, lastSeen }
+  const subscribedTopics = new Set();
+
   let activeChatFriendId = null, activeProfileFriendId = null, showChatMenu = false;
   let subTab = 'chars', activeAppId = null, showAddBox = false, showEditBox = false, latestWhisper = null;
 
   function getCurCharName() { const c = getCtx(); return (c && c.name2) ? c.name2 : ''; }
   function getMyCharsCount() { const c = getCtx(); return (c && Array.isArray(c.characters)) ? c.characters.length : 0; }
 
-  function loadPeerJS(cb) {
-    if (win.Peer) return cb();
-    if (doc.getElementById('st_sum_peerjs_cdn')) {
-      const w = win.setInterval(() => { if (win.Peer) { win.clearInterval(w); cb(); } }, 250);
+  function loadMQTT(cb) {
+    if (win.mqtt) return cb();
+    if (doc.getElementById('st_sum_mqtt_cdn')) {
+      const w = win.setInterval(() => { if (win.mqtt) { win.clearInterval(w); cb(); } }, 250);
       return;
     }
     const sc = doc.createElement('script');
-    sc.id = 'st_sum_peerjs_cdn';
-    sc.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+    sc.id = 'st_sum_mqtt_cdn';
+    sc.src = 'https://cdn.jsdelivr.net/npm/mqtt@5.3.4/dist/mqtt.min.js';
     sc.onload = () => cb();
-    sc.onerror = () => { isPeerOnline = false; refreshFriendsUI(); };
+    sc.onerror = () => { isCloudOnline = false; refreshFriendsUI(); };
     doc.head.appendChild(sc);
   }
 
-  async function sendHello(conn) {
-    if (!conn || !conn.open) return;
-    const basePack = {
-      type: 'hello', name: profile.name, bio: profile.bio,
-      avatar: '', banner: '', likes: profile.likes || 0,
-      friendsCount: friends.length, charsCount: getMyCharsCount(), charName: getCurCharName()
+  function pub(topic, obj, retain = false) {
+    if (!mqttClient || !mqttClient.connected) return false;
+    try {
+      mqttClient.publish(topic, JSON.stringify({ ...obj, from: myId, ts: Date.now() }), { qos: 0, retain });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function sendToFriend(fid, obj) {
+    if (!fid || fid === myId) return false;
+    return pub(`${TOPIC_PRE}inbox/${fid}`, obj, false);
+  }
+
+  function subscribeFriends() {
+    if (!mqttClient || !mqttClient.connected) return;
+    const myInbox = `${TOPIC_PRE}inbox/${myId}`;
+    if (!subscribedTopics.has(myInbox)) {
+      mqttClient.subscribe(myInbox);
+      subscribedTopics.add(myInbox);
+    }
+    friends.forEach(f => {
+      if (!f || !f.id) return;
+      const stTopic = `${TOPIC_PRE}status/${f.id}`;
+      if (!subscribedTopics.has(stTopic)) {
+        mqttClient.subscribe(stTopic);
+        subscribedTopics.add(stTopic);
+      }
+    });
+  }
+
+  async function buildHelloPayload(withMedia = true) {
+    const base = {
+      type: 'hello',
+      name: profile.name,
+      bio: profile.bio,
+      avatar: '',
+      banner: '',
+      likes: profile.likes || 0,
+      friendsCount: friends.length,
+      charsCount: getMyCharsCount(),
+      charName: getCurCharName()
     };
-    try { conn.send(basePack); } catch (e) {}
-    if (profile.avatar || profile.banner) {
+    if (withMedia && (profile.avatar || profile.banner)) {
       const [safeAv, safeBg] = await Promise.all([
         shrinkForWire(profile.avatar, 140, 140, 0.7),
         shrinkForWire(profile.banner, 420, 180, 0.6)
       ]);
-      if (conn.open && (safeAv || safeBg)) {
-        try { conn.send({ ...basePack, avatar: safeAv, banner: safeBg }); } catch (e) {}
-      }
+      base.avatar = safeAv;
+      base.banner = safeBg;
+    }
+    return base;
+  }
+
+  async function broadcastPresence(targetFid = null, withMedia = false) {
+    if (!mqttClient || !mqttClient.connected) return;
+    const payload = await buildHelloPayload(withMedia);
+    if (targetFid) {
+      sendToFriend(targetFid, payload);
+    } else {
+      // 保留轻量状态在公共状态频道，方便好友一上线立刻看到绿圈
+      pub(`${TOPIC_PRE}status/${myId}`, { ...payload, avatar: '', banner: '' }, true);
+      friends.forEach(f => {
+        if (f && f.id) sendToFriend(f.id, payload);
+      });
     }
   }
 
-  function sendStatusPing(conn) {
-    if (!conn || !conn.open) return;
-    try { conn.send({ type: 'status', charName: getCurCharName() }); } catch (e) {}
-  }
-
-  function flushPendingMsgs(fid, conn) {
+  function flushPendingMsgs(fid) {
+    if (!mqttClient || !mqttClient.connected) return;
     const fr = friends.find(x => x.id === fid);
-    if (!fr || !Array.isArray(fr.msgs) || !conn || !conn.open) return;
+    if (!fr || !Array.isArray(fr.msgs)) return;
     let sentCnt = 0;
     fr.msgs.forEach(m => {
       if (m.from === 'me' && m.pending) {
-        try {
-          conn.send({ type: m.type || 'chat', text: m.text, charName: m.charName || '', time: m.time, name: profile.name });
-          m.pending = false; sentCnt++;
-        } catch (e) {}
+        if (sendToFriend(fid, { type: m.type || 'chat', text: m.text, charName: m.charName || '', time: m.time, name: profile.name })) {
+          m.pending = false;
+          sentCnt++;
+        }
       }
     });
     if (sentCnt > 0) {
@@ -292,200 +318,174 @@
     }
   }
 
-  function setupConn(conn) {
-    if (!conn || !conn.peer) return;
-    const fid = conn.peer;
-    conn.on('open', () => {
-      const wasOnline = onlineMeta.get(fid)?.online;
-      conns.set(fid, conn);
-      onlineMeta.set(fid, { online: true, charName: onlineMeta.get(fid)?.charName || '' });
-      sendHello(conn);
-      flushPendingMsgs(fid, conn);
-      const fr = friends.find(x => x.id === fid);
-      if (fr && fr.special && !wasOnline) toast(`★ 特别关心「${fr.name}」上线了`, 'info');
-      if (currentRoomCode) roomStatusText = `已连接房间【${currentRoomCode}】`;
+  function handleIncoming(topic, rawMsg) {
+    let data = null;
+    try { data = JSON.parse(rawMsg.toString()); } catch (e) { return; }
+    if (!data || !data.from || data.from === myId) return;
+    const fid = data.from;
+
+    // 忽略状态频道里超过 40 秒的陈旧保留包
+    if (topic.includes('/status/') && data.ts && Math.abs(Date.now() - data.ts) > 40000) return;
+
+    if (data.type === 'offline') {
+      onlineMeta.set(fid, { online: false, charName: '', lastSeen: 0 });
       refreshFriendsUI();
-    });
-    conn.on('data', (data) => {
-      if (!data || typeof data !== 'object') return;
-      conns.set(fid, conn);
-      let fr = friends.find(x => x.id === fid);
-      if (!fr) {
-        fr = {
-          id: fid, name: data.name || fid, avatar: data.avatar || '', banner: data.banner || '',
-          bio: data.bio || '', likes: data.likes || 0, friendsCount: data.friendsCount || 0,
-          charsCount: data.charsCount || 0, special: false, unread: 0, msgs: []
-        };
-        friends.unshift(fr);
+      return;
+    }
+
+    const prevMeta = onlineMeta.get(fid);
+    const wasOnline = !!(prevMeta && prevMeta.online);
+    onlineMeta.set(fid, { online: true, charName: data.charName || prevMeta?.charName || '', lastSeen: Date.now() });
+
+    let fr = friends.find(x => x.id === fid);
+    if (!fr) {
+      fr = {
+        id: fid, name: data.name || fid, avatar: data.avatar || '', banner: data.banner || '',
+        bio: data.bio || '', likes: data.likes || 0, friendsCount: data.friendsCount || 0,
+        charsCount: data.charsCount || 0, special: false, unread: 0, msgs: []
+      };
+      friends.unshift(fr);
+      subscribeFriends();
+    }
+
+    if (!wasOnline) {
+      // 好友刚上线：立刻回传自己的完整资料（含头像封面）+ 补发离线消息
+      broadcastPresence(fid, true);
+      flushPendingMsgs(fid);
+      if (fr.special) toast(`★ 特别关心「${fr.name}」上线了`, 'info');
+      if (currentRoomCode && topic.includes('/room/')) {
+        roomStatusText = `房间【${currentRoomCode}】已配对：${fr.name}`;
+        toast(`好友「${fr.name}」已进入房间`);
       }
-      if (data.type === 'hello') {
-        if (data.name && fr.name === fr.id) fr.name = data.name;
-        if (typeof data.avatar === 'string' && data.avatar) {
-          fr.avatar = data.avatar;
-          if (latestWhisper && latestWhisper.fid === fid) latestWhisper.avatar = data.avatar;
-        }
-        if (typeof data.banner === 'string' && data.banner) fr.banner = data.banner;
-        if (data.bio !== undefined) fr.bio = data.bio;
-        if (typeof data.likes === 'number') fr.likes = data.likes;
-        if (typeof data.friendsCount === 'number') fr.friendsCount = data.friendsCount;
-        if (typeof data.charsCount === 'number') fr.charsCount = data.charsCount;
-        onlineMeta.set(fid, { online: true, charName: data.charName || '' });
-        saveFriends(); refreshFriendsUI(); return;
+    }
+
+    if (data.type === 'hello' || data.type === 'status') {
+      if (data.name && fr.name === fr.id) fr.name = data.name;
+      if (typeof data.avatar === 'string' && data.avatar) {
+        fr.avatar = data.avatar;
+        if (latestWhisper && latestWhisper.fid === fid) latestWhisper.avatar = data.avatar;
       }
-      if (data.type === 'status') {
-        onlineMeta.set(fid, { online: true, charName: data.charName || '' });
-        if (!data.reply) {
-          try { conn.send({ type: 'status', charName: getCurCharName(), reply: true }); } catch (e) {}
-        }
-        refreshFriendsUI(); return;
-      }
-      if (data.type === 'poke') {
-        onlineMeta.set(fid, { online: true, charName: onlineMeta.get(fid)?.charName || '' });
-        toast(`${fr.special ? '★ ' : ''}${data.name || fr.name} 戳了戳你`, 'info');
-        refreshFriendsUI(); return;
-      }
-      if (data.type === 'like') {
-        onlineMeta.set(fid, { online: true, charName: onlineMeta.get(fid)?.charName || '' });
-        profile.likes = (profile.likes || 0) + 1; saveProfile();
-        conns.forEach(cn => sendHello(cn));
-        toast(`${data.name || fr.name} 赞了你的主页`, 'info'); refreshFriendsUI(); return;
-      }
-      if (data.type === 'chat' || data.type === 'quote') {
-        onlineMeta.set(fid, { online: true, charName: onlineMeta.get(fid)?.charName || '' });
-        const time = data.time || new Date().toTimeString().slice(0, 5);
-        const msgObj = { from: 'them', type: data.type, text: data.text || '', charName: data.charName || '', time };
-        if (!Array.isArray(fr.msgs)) fr.msgs = [];
-        fr.msgs.push(msgObj);
-        latestWhisper = { fid, name: fr.name, avatar: fr.avatar || '', text: data.type === 'quote' ? `[分享剧情] ${msgObj.text.slice(0, 22)}` : msgObj.text, time: '刚刚' };
-        if (activeChatFriendId !== fid || !doc.getElementById('st_sum_modal')) {
-          fr.unread = (fr.unread || 0) + 1;
-          toast(`${fr.special ? '★ ' : ''}${fr.name}：${latestWhisper.text.slice(0, 26)}`, 'info');
-        }
-        saveFriends(); refreshFriendsUI();
-      }
-    });
-    const onDisc = () => {
-      const cur = conns.get(fid);
-      if (cur && cur !== conn && cur.open) return;
-      conns.delete(fid);
-      onlineMeta.set(fid, { online: false, charName: '' });
+      if (typeof data.banner === 'string' && data.banner) fr.banner = data.banner;
+      if (data.bio !== undefined && data.bio !== '') fr.bio = data.bio;
+      if (typeof data.likes === 'number') fr.likes = data.likes;
+      if (typeof data.friendsCount === 'number') fr.friendsCount = data.friendsCount;
+      if (typeof data.charsCount === 'number') fr.charsCount = data.charsCount;
+      saveFriends();
       refreshFriendsUI();
-    };
-    conn.on('close', onDisc);
-    conn.on('error', onDisc);
+      return;
+    }
+
+    if (data.type === 'poke') {
+      toast(`${fr.special ? '★ ' : ''}${data.name || fr.name} 戳了戳你`, 'info');
+      refreshFriendsUI();
+      return;
+    }
+
+    if (data.type === 'like') {
+      profile.likes = (profile.likes || 0) + 1;
+      saveProfile();
+      broadcastPresence(fid, false);
+      toast(`${data.name || fr.name} 赞了你的主页`, 'info');
+      refreshFriendsUI();
+      return;
+    }
+
+    if (data.type === 'chat' || data.type === 'quote') {
+      const time = data.time || new Date().toTimeString().slice(0, 5);
+      const msgObj = { from: 'them', type: data.type, text: data.text || '', charName: data.charName || '', time };
+      if (!Array.isArray(fr.msgs)) fr.msgs = [];
+      fr.msgs.push(msgObj);
+      latestWhisper = { fid, name: fr.name, avatar: fr.avatar || '', text: data.type === 'quote' ? `[分享剧情] ${msgObj.text.slice(0, 22)}` : msgObj.text, time: '刚刚' };
+      if (activeChatFriendId !== fid || !doc.getElementById('st_sum_modal')) {
+        fr.unread = (fr.unread || 0) + 1;
+        toast(`${fr.special ? '★ ' : ''}${fr.name}：${latestWhisper.text.slice(0, 26)}`, 'info');
+      }
+      saveFriends();
+      refreshFriendsUI();
+    }
   }
 
-  function connectToFriend(fid, force = false) {
-    if (!peer || !isPeerOnline || !fid || fid === myId) return;
-    const existing = conns.get(fid);
-    if (existing && existing.open) return;
-    const lastTry = connectingAt.get(fid) || 0;
-    if (!force && Date.now() - lastTry < 15000) return;
-    connectingAt.set(fid, Date.now());
-    try { setupConn(peer.connect(fid, { reliable: true })); } catch (e) {}
+  function initCloud() {
+    loadMQTT(() => {
+      try {
+        mqttClient = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+          clientId: `sum_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+          clean: true,
+          keepalive: 30,
+          reconnectPeriod: 3000
+        });
+        mqttClient.on('connect', () => {
+          isCloudOnline = true;
+          subscribedTopics.clear();
+          subscribeFriends();
+          if (currentRoomCode) mqttClient.subscribe(`${TOPIC_PRE}room/${currentRoomCode}`);
+          broadcastPresence(null, true);
+          refreshFriendsUI();
+        });
+        mqttClient.on('message', handleIncoming);
+        mqttClient.on('offline', () => { isCloudOnline = false; refreshFriendsUI(); });
+        mqttClient.on('close', () => { isCloudOnline = false; refreshFriendsUI(); });
+      } catch (e) { isCloudOnline = false; }
+    });
   }
+  initCloud();
+
+  (async function hydrateFromIDB() {
+    const savedProf = await idbGet('profile_full');
+    if (savedProf && typeof savedProf === 'object') profile = Object.assign(profile, savedProf);
+    const savedFriends = await idbGet('friends_full');
+    if (Array.isArray(savedFriends) && savedFriends.length) friends = savedFriends;
+    subscribeFriends();
+    refreshFriendsUI();
+    if (isCloudOnline) broadcastPresence(null, true);
+  })();
+
+  // 每 12 秒发心跳 + 清理超时离线好友
+  win.setInterval(() => {
+    if (isCloudOnline) {
+      subscribeFriends();
+      broadcastPresence(null, false);
+    }
+    const now = Date.now();
+    let changed = false;
+    onlineMeta.forEach((v) => {
+      if (v.online && now - v.lastSeen > 35000) { v.online = false; changed = true; }
+    });
+    if (changed) refreshFriendsUI();
+  }, 12000);
+
+  win.addEventListener('pagehide', () => {
+    pub(`${TOPIC_PRE}status/${myId}`, { type: 'offline' }, true);
+  });
+
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState === 'visible' && isCloudOnline) {
+      broadcastPresence(null, false);
+    }
+  });
 
   function joinPairingRoom(code) {
     const clean = (code || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
     if (!clean) return toast('请输入房间号（如 8866）', 'warning');
     leavePairingRoom(true);
     currentRoomCode = clean;
-    const roomId = `sum-pair-room-${clean}`;
-    roomStatusText = `正在连接房间【${clean}】...`;
+    roomStatusText = `已进入房间【${clean}】，等待好友加入`;
+    if (mqttClient && mqttClient.connected) {
+      const rTopic = `${TOPIC_PRE}room/${clean}`;
+      mqttClient.subscribe(rTopic);
+      buildHelloPayload(true).then(p => pub(rTopic, p, false));
+    }
+    toast(`已进入房间 ${clean}`);
     refreshFriendsUI();
-
-    loadPeerJS(() => {
-      try {
-        const host = new win.Peer(roomId, PEER_CONFIG);
-        roomHostPeer = host;
-        host.on('open', () => {
-          roomStatusText = `已创建房间【${clean}】，等待好友加入`;
-          toast(`已创建房间 ${clean}`); refreshFriendsUI();
-        });
-        host.on('connection', conn => {
-          setupConn(conn);
-          roomStatusText = `房间【${clean}】配对成功`;
-          toast(`好友已进入房间【${clean}】`); refreshFriendsUI();
-        });
-        host.on('error', err => {
-          if (err && err.type === 'unavailable-id') {
-            try { host.destroy(); } catch (e) {}
-            roomHostPeer = null;
-            if (peer && isPeerOnline) {
-              setupConn(peer.connect(roomId, { reliable: true }));
-              roomStatusText = `已加入房间【${clean}】`; toast(`已加入房间【${clean}】`);
-            } else roomStatusText = '个人节点未连线，请稍后重试';
-            refreshFriendsUI();
-          }
-        });
-      } catch (e) { roomStatusText = '进房失败'; refreshFriendsUI(); }
-    });
   }
 
   function leavePairingRoom(silent = false) {
-    if (roomHostPeer) { try { roomHostPeer.destroy(); } catch (e) {} roomHostPeer = null; }
-    if (currentRoomCode) {
-      const roomId = `sum-pair-room-${currentRoomCode}`;
-      if (conns.has(roomId)) { try { conns.get(roomId).close(); } catch (e) {} conns.delete(roomId); }
+    if (currentRoomCode && mqttClient && mqttClient.connected) {
+      mqttClient.unsubscribe(`${TOPIC_PRE}room/${currentRoomCode}`);
     }
     currentRoomCode = ''; roomStatusText = '';
     if (!silent) { toast('已退出房间', 'info'); refreshFriendsUI(); }
   }
-
-  let initTimer = null;
-  function initPeer() {
-    if (initTimer) { win.clearTimeout(initTimer); initTimer = null; }
-    loadPeerJS(() => {
-      try {
-        if (peer && !peer.destroyed) { try { peer.destroy(); } catch (e) {} }
-        peer = new win.Peer(myId, PEER_CONFIG);
-        peer.on('open', () => {
-          isPeerOnline = true;
-          friends.forEach(f => connectToFriend(f.id, true));
-          refreshFriendsUI();
-        });
-        peer.on('connection', conn => setupConn(conn));
-        peer.on('disconnected', () => {
-          isPeerOnline = false; refreshFriendsUI();
-          win.setTimeout(() => { try { if (peer && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 2500);
-        });
-        peer.on('error', err => {
-          const t = err && err.type;
-          if (t === 'peer-unavailable' || t === 'webrtc') return;
-          isPeerOnline = false; refreshFriendsUI();
-          if (t === 'unavailable-id') {
-            initTimer = win.setTimeout(() => initPeer(), 3500);
-          } else if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') {
-            initTimer = win.setTimeout(() => { if (!isPeerOnline) initPeer(); }, 5000);
-          }
-        });
-      } catch (e) { isPeerOnline = false; }
-    });
-  }
-  initPeer();
-
-  win.addEventListener('pagehide', () => {
-    try { if (peer && !peer.destroyed) peer.destroy(); } catch (e) {}
-  });
-
-  win.setInterval(() => {
-    if (!peer || peer.destroyed) { initPeer(); return; }
-    if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} return; }
-    if (!isPeerOnline) return;
-    conns.forEach(c => sendStatusPing(c));
-    friends.forEach(f => {
-      const c = conns.get(f.id);
-      if (!c || !c.open) connectToFriend(f.id);
-    });
-  }, 15000);
-
-  doc.addEventListener('visibilitychange', () => {
-    if (doc.visibilityState === 'visible') {
-      if (!peer || peer.destroyed) initPeer();
-      else if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
-      else if (isPeerOnline) friends.forEach(f => connectToFriend(f.id, true));
-    }
-  });
 
   function getCharAvatarUrl(av) { return av ? `/thumbnail?type=avatar&file=${encodeURIComponent(av)}` : ''; }
   function getCharFallbackUrl(av) { return av ? `/characters/${encodeURIComponent(av)}` : ''; }
@@ -517,9 +517,9 @@
   }
 
   function ensureFrStyles() {
-    if (doc.getElementById('st_sum_fr_style_v51')) return;
+    if (doc.getElementById('st_sum_fr_style_v60')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_fr_style_v51';
+    st.id = 'st_sum_fr_style_v60';
     st.textContent = `
       .sfr-svg{display:inline-block;vertical-align:middle;flex:none}
       #st_sum_modal .sum-pane[data-pane="friends"].active{background:var(--sfr-bg,#FFF);margin:-13px;padding:14px 15px 16px;min-height:calc(100% + 26px);gap:0}
@@ -662,8 +662,12 @@
       doc.getElementById('sfr_fp_id').onclick = () => { try { win.navigator.clipboard.writeText(fr.id); toast('已复制好友码：' + fr.id); } catch (e) {} };
       doc.getElementById('sfr_fp_rename').onclick = () => { const next = win.prompt('修改好友备注名：', fr.name); if (next && next.trim()) { fr.name = next.trim(); saveFriends(); toast('备注已修改'); refreshFriendsUI(); } };
       doc.getElementById('sfr_fp_special').onclick = () => { fr.special = !fr.special; saveFriends(); toast(fr.special ? `已将「${fr.name}」设为特别关心` : '已取消特别关心', 'info'); refreshFriendsUI(); };
-      doc.getElementById('sfr_fp_like').onclick = () => { const conn = conns.get(fr.id); if (!conn || !conn.open) { connectToFriend(fr.id, true); return toast('好友当前离线', 'warning'); } conn.send({ type: 'like', name: profile.name }); fr.likes = (fr.likes || 0) + 1; saveFriends(); toast(`已赞了 ${fr.name}`); refreshFriendsUI(); };
-      doc.getElementById('sfr_fp_sendmsg').onclick = () => { connectToFriend(fr.id, true); activeProfileFriendId = null; activeChatFriendId = fr.id; showChatMenu = false; refreshFriendsUI(); };
+      doc.getElementById('sfr_fp_like').onclick = () => {
+        if (!isCloudOnline) return toast('云端连接中，请稍候', 'warning');
+        sendToFriend(fr.id, { type: 'like', name: profile.name });
+        fr.likes = (fr.likes || 0) + 1; saveFriends(); toast(`已赞了 ${fr.name}`); refreshFriendsUI();
+      };
+      doc.getElementById('sfr_fp_sendmsg').onclick = () => { broadcastPresence(fr.id, true); activeProfileFriendId = null; activeChatFriendId = fr.id; showChatMenu = false; refreshFriendsUI(); };
       doc.getElementById('sfr_fp_delete').onclick = () => { if (!win.confirm(`确定删除好友「${fr.name}」吗？`)) return; friends = friends.filter(x => x.id !== fr.id); saveFriends(); activeProfileFriendId = null; toast('已删除好友', 'info'); refreshFriendsUI(); };
       return;
     }
@@ -718,20 +722,32 @@
         doc.getElementById('sum_fr_m_rename').onclick = () => { showChatMenu = false; const next = win.prompt('修改好友备注名：', fr.name); if (next && next.trim()) { fr.name = next.trim(); saveFriends(); toast('备注已修改'); } refreshFriendsUI(); };
         doc.getElementById('sum_fr_m_clear').onclick = () => { showChatMenu = false; if (!win.confirm('确定清空与该好友的本地聊天记录吗？')) return; fr.msgs = []; saveFriends(); toast('已清空记录', 'info'); refreshFriendsUI(); };
         doc.getElementById('sum_fr_m_del').onclick = () => { showChatMenu = false; if (!win.confirm(`确定删除好友「${fr.name}」吗？`)) return; friends = friends.filter(x => x.id !== fr.id); saveFriends(); activeChatFriendId = null; toast('已删除好友', 'info'); refreshFriendsUI(); };
-        doc.getElementById('sum_fr_like_btn').onclick = () => { const conn = conns.get(fr.id); if (!conn || !conn.open) { connectToFriend(fr.id, true); return toast('好友当前离线', 'warning'); } conn.send({ type: 'like', name: profile.name }); fr.likes = (fr.likes || 0) + 1; saveFriends(); toast(`已赞了 ${fr.name}`); };
-        doc.getElementById('sum_fr_poke_btn').onclick = () => { const conn = conns.get(fr.id); if (!conn || !conn.open) { connectToFriend(fr.id, true); return toast('好友当前离线', 'warning'); } conn.send({ type: 'poke', name: profile.name }); toast(`已戳了戳 ${fr.name}`); };
+        doc.getElementById('sum_fr_like_btn').onclick = () => {
+          if (!isCloudOnline) return toast('云端连接中', 'warning');
+          sendToFriend(fr.id, { type: 'like', name: profile.name });
+          fr.likes = (fr.likes || 0) + 1; saveFriends(); toast(`已赞了 ${fr.name}`);
+        };
+        doc.getElementById('sum_fr_poke_btn').onclick = () => {
+          if (!isCloudOnline) return toast('云端连接中', 'warning');
+          sendToFriend(fr.id, { type: 'poke', name: profile.name });
+          toast(`已戳了戳 ${fr.name}`);
+        };
 
         const doSend = (type = 'chat', customText = '', customChar = '') => {
           const inp = doc.getElementById('sum_fr_chat_inp');
           const txt = type === 'quote' ? customText : (inp?.value || '').trim();
           if (!txt) return;
           const time = new Date().toTimeString().slice(0, 5);
-          const conn = conns.get(fr.id);
-          const isOpen = !!(conn && conn.open);
-          if (isOpen) conn.send({ type, text: txt, charName: customChar, time, name: profile.name });
-          else connectToFriend(fr.id, true);
+          const isTargetOnline = !!(onlineMeta.get(fr.id)?.online);
+          let delivered = false;
+          if (isCloudOnline && isTargetOnline) {
+            delivered = sendToFriend(fr.id, { type, text: txt, charName: customChar, time, name: profile.name });
+          } else if (isCloudOnline) {
+            // 即使显示离线也顺手发一次（防止刚上线还没心跳），同时保留 pending 等对方上线补发
+            sendToFriend(fr.id, { type, text: txt, charName: customChar, time, name: profile.name });
+          }
           if (!Array.isArray(fr.msgs)) fr.msgs = [];
-          fr.msgs.push({ from: 'me', type, text: txt, charName: customChar, time, pending: !isOpen });
+          fr.msgs.push({ from: 'me', type, text: txt, charName: customChar, time, pending: !delivered });
           saveFriends();
           if (inp && type === 'chat') { inp.value = ''; inp.dispatchEvent(new Event('input')); inp.focus(); }
           refreshFriendsUI();
@@ -842,7 +858,7 @@
           </div>
         </div>
         <div class="sfr-friends-sec">
-          <div class="sfr-sec-top"><span class="sfr-sec-title">${T('friendsTitle')}</span><span class="sfr-online-pill"><span class="sfr-dot" style="background:${isPeerOnline ? '#10B981' : '#D1D5DB'};"></span><span>${isPeerOnline ? T('online') : T('offline')}</span></span></div>
+          <div class="sfr-sec-top"><span class="sfr-sec-title">${T('friendsTitle')}</span><span class="sfr-online-pill"><span class="sfr-dot" style="background:${isCloudOnline ? '#10B981' : '#D1D5DB'};"></span><span>${isCloudOnline ? T('online') : T('offline')}</span></span></div>
           <div id="sfr_friends_row" class="sfr-h-scroll"></div>
           <div id="sfr_add_panel" class="sfr-sub-box sum-row" style="display:${showAddBox ? 'flex' : 'none'};margin-top:10px;">
             <input id="sfr_add_fid" class="sum-input" style="background:#FFF;flex:1.2;" placeholder="好友码 (sum-xxx)"><input id="sfr_add_fname" class="sum-input" style="background:#FFF;flex:0.8;" placeholder="备注名"><button id="sfr_add_confirm" class="sum-btn sum-btn-sm" style="background:var(--sfr-accent,#18181B);">添加</button>
@@ -861,7 +877,7 @@
     if (latestWhisper) {
       pane.querySelector('.sfr-whisper-name').textContent = latestWhisper.name;
       pane.querySelector('.sfr-whisper-txt').textContent = latestWhisper.text;
-      doc.getElementById('sfr_whisper_reply').onclick = () => { activeChatFriendId = latestWhisper.fid; connectToFriend(latestWhisper.fid, true); refreshFriendsUI(); };
+      doc.getElementById('sfr_whisper_reply').onclick = () => { activeChatFriendId = latestWhisper.fid; broadcastPresence(latestWhisper.fid, true); refreshFriendsUI(); };
     }
     doc.getElementById('sfr_prof_name').textContent = profile.name;
     doc.getElementById('sfr_prof_bio').textContent = profile.bio || '';
@@ -873,9 +889,9 @@
     const fAv = doc.getElementById('sfr_file_av'), fBg = doc.getElementById('sfr_file_bg');
     doc.getElementById('sfr_up_av_btn').onclick = () => fAv.click();
     doc.getElementById('sfr_up_bg_btn').onclick = () => fBg.click();
-    fAv.onchange = e => { const f = e.target.files?.[0]; if (!f) return; processImage(f, 320, 320, 0.92, true, u => { profile.avatar = u; saveProfile(); conns.forEach(cn => sendHello(cn)); toast('头像已保存并同步'); refreshFriendsUI(); }); };
-    fBg.onchange = e => { const f = e.target.files?.[0]; if (!f) return; processImage(f, 1080, 450, 0.90, false, u => { profile.banner = u; saveProfile(); conns.forEach(cn => sendHello(cn)); toast('封面已保存并同步'); refreshFriendsUI(); }); };
-    doc.getElementById('sfr_edit_save').onclick = () => { const n = (doc.getElementById('sfr_edit_name').value || '').trim(); if (n) profile.name = n; profile.bio = (doc.getElementById('sfr_edit_bio').value || '').trim(); saveProfile(); conns.forEach(cn => sendHello(cn)); showEditBox = false; toast('名片已保存'); refreshFriendsUI(); };
+    fAv.onchange = e => { const f = e.target.files?.[0]; if (!f) return; processImage(f, 320, 320, 0.92, true, u => { profile.avatar = u; saveProfile(); broadcastPresence(null, true); toast('头像已保存并同步'); refreshFriendsUI(); }); };
+    fBg.onchange = e => { const f = e.target.files?.[0]; if (!f) return; processImage(f, 1080, 450, 0.90, false, u => { profile.banner = u; saveProfile(); broadcastPresence(null, true); toast('封面已保存并同步'); refreshFriendsUI(); }); };
+    doc.getElementById('sfr_edit_save').onclick = () => { const n = (doc.getElementById('sfr_edit_name').value || '').trim(); if (n) profile.name = n; profile.bio = (doc.getElementById('sfr_edit_bio').value || '').trim(); saveProfile(); broadcastPresence(null, true); showEditBox = false; toast('名片已保存'); refreshFriendsUI(); };
 
     const fRow = doc.getElementById('sfr_friends_row');
     [...friends].sort((a, b) => (b.special ? 1 : 0) - (a.special ? 1 : 0)).forEach(f => {
@@ -883,7 +899,7 @@
       const el = doc.createElement('div'); el.className = 'sfr-f-item';
       el.innerHTML = `<div class="sfr-f-ring ${meta.online ? 'online' : ''}"><div class="sfr-f-av">${avHTML(f.avatar, f.name)}</div><span class="sfr-f-badge ${f.special ? 'special' : ''}">${ICONS.starSolid(8)}</span>${f.unread > 0 ? `<span class="sfr-f-unread">${f.unread}</span>` : ''}</div><div class="sfr-f-name"></div>`;
       el.querySelector('.sfr-f-name').textContent = f.name;
-      el.onclick = () => { connectToFriend(f.id, true); activeProfileFriendId = f.id; activeChatFriendId = null; refreshFriendsUI(); };
+      el.onclick = () => { broadcastPresence(f.id, true); activeProfileFriendId = f.id; activeChatFriendId = null; refreshFriendsUI(); };
       fRow.appendChild(el);
     });
     const addEl = doc.createElement('div'); addEl.className = 'sfr-f-item';
@@ -894,7 +910,7 @@
       const fid = (doc.getElementById('sfr_add_fid').value || '').trim(), fname = (doc.getElementById('sfr_add_fname').value || '').trim() || fid;
       if (!fid || fid === myId) return toast('请输入有效好友码', 'warning');
       if (!friends.some(x => x.id === fid)) { friends.unshift({ id: fid, name: fname, avatar: '', banner: '', bio: '', likes: 0, friendsCount: 0, charsCount: 0, special: false, unread: 0, msgs: [] }); saveFriends(); }
-      connectToFriend(fid, true); showAddBox = false; toast(`已添加：${fname}`); refreshFriendsUI();
+      subscribeFriends(); broadcastPresence(fid, true); showAddBox = false; toast(`已添加：${fname}`); refreshFriendsUI();
     };
 
     pane.querySelectorAll('.sfr-nav-item').forEach(it => { it.onclick = () => { subTab = it.dataset.st; activeAppId = null; refreshFriendsUI(); }; });
@@ -970,8 +986,8 @@
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_ig_all_in_one_v51) return;
-  win.__st_sum_ig_all_in_one_v51 = true;
+  if (win.__st_sum_ig_all_in_one_v60) return;
+  win.__st_sum_ig_all_in_one_v60 = true;
 
   const K_STICKERS = 'st_sum_custom_stickers_v1';
   const K_CFG = 'st_sum_chat_style_cfg_v2';
@@ -1010,9 +1026,9 @@
   }
 
   function applyAllChatCSS() {
-    let st = doc.getElementById('sum_ig_all_css_v51');
+    let st = doc.getElementById('sum_ig_all_css_v60');
     if (st) st.remove();
-    st = doc.createElement('style'); st.id = 'sum_ig_all_css_v51';
+    st = doc.createElement('style'); st.id = 'sum_ig_all_css_v60';
     const fs = Number(cfg.fontSize) || 13, rad = Number(cfg.radius) || 20;
     const padV = Math.max(6, Math.round(fs * 0.54)), padH = Math.max(10, Math.round(fs * 0.92));
     const meTxt = getContrastText(cfg.meBg), themTxt = getContrastText(cfg.themBg), bgImg = getBgImg();
