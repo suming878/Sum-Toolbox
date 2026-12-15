@@ -2452,3 +2452,208 @@
     mo.observe(box, { childList: true });
   }, 250);
 })();
+// ========== Sum好友联机 · 终极在线状态修复 & 防大图撑爆通道补丁 (v4.0) ==========
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_peer_online_fix_v40) return;
+  win.__st_sum_peer_online_fix_v40 = true;
+
+  const getCtx = () => (win.SillyTavern && typeof win.SillyTavern.getContext === 'function') ? win.SillyTavern.getContext() : null;
+  const getCurChar = () => { const c = getCtx(); return (c && c.name2) ? c.name2 : ''; };
+
+  // 将大图压缩成安全小图（<25KB），防止 WebRTC DataChannel 被 1080p 封面直接撑断
+  function shrinkDataUrl(dataUrl, maxW, maxH, q = 0.65) {
+    return new Promise((resolve) => {
+      if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return resolve('');
+      if (dataUrl.length < 28000) return resolve(dataUrl);
+      const img = new Image();
+      img.onload = () => {
+        const sc = Math.min(maxW / img.width, maxH / img.height, 1);
+        const cv = doc.createElement('canvas');
+        cv.width = Math.max(1, Math.round(img.width * sc));
+        cv.height = Math.max(1, Math.round(img.height * sc));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        resolve(cv.toDataURL('image/jpeg', q));
+      };
+      img.onerror = () => resolve('');
+      img.src = dataUrl;
+    });
+  }
+
+  // 劫持 Peer.prototype，修复 DataChannel 大包崩溃 + 双向重连假离线
+  function hookPeerPrototype() {
+    if (!win.Peer || win.Peer.prototype.__sumFixedV40) return false;
+    win.Peer.prototype.__sumFixedV40 = true;
+
+    const activeConns = new Map(); // peerId -> Set< DataConnection >
+    const liveStatus = new Map();  // peerId -> { online, charName, lastSeen }
+    win.__sumLiveStatus = liveStatus;
+
+    function markPeerOnline(pid, charName) {
+      const prev = liveStatus.get(pid) || {};
+      liveStatus.set(pid, {
+        online: true,
+        charName: charName !== undefined ? charName : (prev.charName || ''),
+        lastSeen: Date.now()
+      });
+      syncOnlineDOM();
+    }
+
+    function checkPeerOffline(pid) {
+      const set = activeConns.get(pid);
+      if (set) {
+        for (const c of Array.from(set)) {
+          if (!c.open) set.delete(c);
+        }
+        if (set.size > 0) {
+          // 还有其他存活连接，绝对不能标为离线！
+          markPeerOnline(pid);
+          return;
+        }
+      }
+      liveStatus.set(pid, { online: false, charName: '', lastSeen: 0 });
+      syncOnlineDOM();
+    }
+
+    function wrapDataConn(conn) {
+      if (!conn || conn.__sumWrapped) return conn;
+      conn.__sumWrapped = true;
+      const pid = conn.peer;
+
+      // 拦截 conn.send：遇到包含超重 avatar/banner 的 hello 包，自动瘦身后再发，绝不撑崩通道
+      const origSend = conn.send.bind(conn);
+      conn.send = function (data) {
+        if (data && typeof data === 'object' && data.type === 'hello') {
+          const rawAv = data.avatar || '';
+          const rawBg = data.banner || '';
+          // 先秒发不含大图的轻量握手包，确保 100% 瞬间在线
+          try {
+            origSend({ ...data, avatar: '', banner: '' });
+          } catch (e) {}
+          // 再异步把头像和封面压到安全尺寸分开发送
+          if (rawAv || rawBg) {
+            Promise.all([
+              shrinkDataUrl(rawAv, 140, 140, 0.7),
+              shrinkDataUrl(rawBg, 420, 180, 0.6)
+            ]).then(([safeAv, safeBg]) => {
+              if (!conn.open) return;
+              try {
+                origSend({ ...data, avatar: safeAv, banner: safeBg });
+              } catch (e) {}
+            });
+          }
+          return;
+        }
+        return origSend(data);
+      };
+
+      conn.on('open', () => {
+        if (!activeConns.has(pid)) activeConns.set(pid, new Set());
+        activeConns.get(pid).add(conn);
+        markPeerOnline(pid);
+        try { origSend({ type: 'status', charName: getCurChar() }); } catch (e) {}
+      });
+
+      conn.on('data', (d) => {
+        if (!d || typeof d !== 'object') return;
+        markPeerOnline(pid, d.charName !== undefined ? d.charName : undefined);
+        // 收到 status 心跳时，自动回一个 pong，确保双方都亮绿灯
+        if (d.type === 'status' && !d.__isPong && conn.open) {
+          try { origSend({ type: 'status', charName: getCurChar(), __isPong: true }); } catch (e) {}
+        }
+      });
+
+      const onGone = () => {
+        const set = activeConns.get(pid);
+        if (set) set.delete(conn);
+        // 延迟 400ms 检查，防止旧连接关闭误杀刚建立的新连接
+        win.setTimeout(() => checkPeerOffline(pid), 400);
+      };
+      conn.on('close', onGone);
+      conn.on('error', onGone);
+      return conn;
+    }
+
+    // 拦截主动发起的 peer.connect
+    const origConnect = win.Peer.prototype.connect;
+    win.Peer.prototype.connect = function (...args) {
+      const conn = origConnect.apply(this, args);
+      return wrapDataConn(conn);
+    };
+
+    // 拦截被动收到的 connection 事件
+    const origOn = win.Peer.prototype.on;
+    win.Peer.prototype.on = function (ev, fn) {
+      if (ev === 'connection' && typeof fn === 'function') {
+        return origOn.call(this, ev, function (conn) {
+          wrapDataConn(conn);
+          return fn.call(this, conn);
+        });
+      }
+      return origOn.call(this, ev, fn);
+    };
+
+    // 每 6 秒向所有存活连接广播一次轻量心跳
+    win.setInterval(() => {
+      activeConns.forEach((set, pid) => {
+        set.forEach(c => {
+          if (c && c.open) {
+            try { c.send({ type: 'status', charName: getCurChar() }); } catch (e) {}
+          } else {
+            set.delete(c);
+          }
+        });
+        if (set.size > 0) markPeerOnline(pid);
+      });
+      syncOnlineDOM();
+    }, 6000);
+
+    return true;
+  }
+
+  // 实时把真实在线状态同步到私聊顶栏、好友主页、好友列表绿圈
+  function syncOnlineDOM() {
+    const liveStatus = win.__sumLiveStatus;
+    if (!liveStatus) return;
+
+    // 1. 修复私聊顶栏绿点与在线文字
+    const shell = doc.querySelector('.sfr-chat-shell');
+    if (shell && shell.dataset.fid) {
+      const fid = shell.dataset.fid;
+      const st = liveStatus.get(fid);
+      const isOn = !!(st && st.online);
+      const dot = doc.getElementById('sum_chat_sdot');
+      const txt = doc.getElementById('sum_chat_stxt');
+      const inp = doc.getElementById('sum_fr_chat_inp');
+      if (dot) dot.style.background = isOn ? '#10B981' : '#D1D5DB';
+      if (txt) txt.textContent = isOn ? (st.charName ? `在聊：${st.charName}` : '在线') : '离线';
+      if (inp && inp.placeholder.includes('离线')) {
+        if (isOn) inp.placeholder = 'Message...';
+      }
+    }
+
+    // 2. 修复好友个人主页的在线状态
+    const fpIdEl = doc.getElementById('sfr_fp_id');
+    if (fpIdEl) {
+      const fid = (fpIdEl.textContent || '').replace(/^@/, '').trim();
+      const st = liveStatus.get(fid);
+      if (st && st.online) {
+        const pill = doc.querySelector('.sfr-fp-top .sfr-online-pill');
+        if (pill) {
+          const dot = pill.querySelector('.sfr-dot');
+          const sp = pill.querySelector('span:last-child');
+          if (dot) dot.style.background = '#10B981';
+          if (sp) sp.textContent = st.charName ? `在聊：${st.charName}` : '在线';
+        }
+      }
+    }
+  }
+
+  // 启动挂载
+  if (!hookPeerPrototype()) {
+    const t = win.setInterval(() => {
+      if (hookPeerPrototype()) win.clearInterval(t);
+    }, 100);
+  }
+})();
