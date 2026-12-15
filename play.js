@@ -1,30 +1,28 @@
 // ==========================================================================
-// 👥💬 【Sum工具箱独立模块：play.js v5.0 完整终极版（第 1 段 / 共 2 段）】
-// 包含：TURN穿墙联机 / 真实在线绿灯 / 离线补发 / Ins合并气泡 / 外观壁纸 / 引用撤回删除
+// 👥💬 【Sum工具箱独立模块：play.js v5.1 完整稳定版】
+// 包含：极速STUN联机修复 / 真实在线绿灯 / 离线补发 / Ins合并气泡 / 外观壁纸 / 引用撤回删除
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_friends_v50) return;
-  win.__st_sum_friends_v50 = true;
+  if (win.__st_sum_friends_v51) return;
+  win.__st_sum_friends_v51 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PROFILE = 'st_sum_friend_profile_v3';
   const K_FRIENDS = 'st_sum_friends_list_v1';
   const K_THEME = 'st_sum_fr_theme_v31';
 
-  // 内置 STUN + 免费 TURN 穿墙中继服务器（彻底解决手机4G/5G流量与不同WiFi连不上的问题）
+  // 国内 + 国际高速 STUN 节点，秒连不卡顿
   const PEER_CONFIG = {
-    debug: 1,
+    debug: 0,
     pingInterval: 5000,
     config: {
       iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.qq.com:3478' },
+        { urls: 'stun:stun.miwifi.com:3478' },
         { urls: 'stun:stun.cloudflare.com:3478' },
-        { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-        { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+        { urls: 'stun:stun.l.google.com:19302' }
       ]
     }
   };
@@ -210,7 +208,6 @@
     reader.readAsDataURL(file);
   }
 
-  // 把联机传输的头像/封面控制在 24KB 内，彻底杜绝 WebRTC 数据通道因包太大断连
   function shrinkForWire(dataUrl, maxW, maxH, q = 0.65) {
     return new Promise(resolve => {
       if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return resolve('');
@@ -229,9 +226,9 @@
     });
   }
 
-  // ========== 2. PeerJS 穿墙联机与真实在线同步 ==========
+  // ========== 2. PeerJS 稳定联机与真实在线同步 ==========
   let peer = null, roomHostPeer = null, isPeerOnline = false, currentRoomCode = '', roomStatusText = '';
-  const conns = new Map(), onlineMeta = new Map();
+  const conns = new Map(), onlineMeta = new Map(), connectingAt = new Map();
   let activeChatFriendId = null, activeProfileFriendId = null, showChatMenu = false;
   let subTab = 'chars', activeAppId = null, showAddBox = false, showEditBox = false, latestWhisper = null;
 
@@ -368,7 +365,6 @@
       }
     });
     const onDisc = () => {
-      // 防止旧连接关闭时误杀已经建立好的新连接
       const cur = conns.get(fid);
       if (cur && cur !== conn && cur.open) return;
       conns.delete(fid);
@@ -379,10 +375,13 @@
     conn.on('error', onDisc);
   }
 
-  function connectToFriend(fid) {
+  function connectToFriend(fid, force = false) {
     if (!peer || !isPeerOnline || !fid || fid === myId) return;
     const existing = conns.get(fid);
     if (existing && existing.open) return;
+    const lastTry = connectingAt.get(fid) || 0;
+    if (!force && Date.now() - lastTry < 15000) return;
+    connectingAt.set(fid, Date.now());
     try { setupConn(peer.connect(fid, { reliable: true })); } catch (e) {}
   }
 
@@ -433,14 +432,16 @@
     if (!silent) { toast('已退出房间', 'info'); refreshFriendsUI(); }
   }
 
+  let initTimer = null;
   function initPeer() {
+    if (initTimer) { win.clearTimeout(initTimer); initTimer = null; }
     loadPeerJS(() => {
       try {
         if (peer && !peer.destroyed) { try { peer.destroy(); } catch (e) {} }
         peer = new win.Peer(myId, PEER_CONFIG);
         peer.on('open', () => {
           isPeerOnline = true;
-          friends.forEach(f => connectToFriend(f.id));
+          friends.forEach(f => connectToFriend(f.id, true));
           refreshFriendsUI();
         });
         peer.on('connection', conn => setupConn(conn));
@@ -449,29 +450,24 @@
           win.setTimeout(() => { try { if (peer && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 2500);
         });
         peer.on('error', err => {
-          if (err && err.type === 'peer-unavailable') return;
-          // 关键修复：刷新网页后若旧 ID 尚未被云端释放，自动等待 3 秒重新注册，绝不永久离线！
-          if (err && err.type === 'unavailable-id') {
-            isPeerOnline = false; refreshFriendsUI();
-            win.setTimeout(() => initPeer(), 3000);
-            return;
-          }
+          const t = err && err.type;
+          if (t === 'peer-unavailable' || t === 'webrtc') return;
           isPeerOnline = false; refreshFriendsUI();
-          win.setTimeout(() => {
-            if (!isPeerOnline) initPeer();
-          }, 5000);
+          if (t === 'unavailable-id') {
+            initTimer = win.setTimeout(() => initPeer(), 3500);
+          } else if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') {
+            initTimer = win.setTimeout(() => { if (!isPeerOnline) initPeer(); }, 5000);
+          }
         });
       } catch (e) { isPeerOnline = false; }
     });
   }
   initPeer();
 
-  // 关闭/刷新网页前主动通知云端释放 ID，防止刷新后卡离线
   win.addEventListener('pagehide', () => {
     try { if (peer && !peer.destroyed) peer.destroy(); } catch (e) {}
   });
 
-  // 每 8 秒发送心跳 + 自动重连未连上的好友
   win.setInterval(() => {
     if (!peer || peer.destroyed) { initPeer(); return; }
     if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} return; }
@@ -481,13 +477,13 @@
       const c = conns.get(f.id);
       if (!c || !c.open) connectToFriend(f.id);
     });
-  }, 8000);
+  }, 15000);
 
   doc.addEventListener('visibilitychange', () => {
     if (doc.visibilityState === 'visible') {
       if (!peer || peer.destroyed) initPeer();
       else if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
-      else if (isPeerOnline) friends.forEach(f => connectToFriend(f.id));
+      else if (isPeerOnline) friends.forEach(f => connectToFriend(f.id, true));
     }
   });
 
@@ -519,11 +515,11 @@
     modal.style.setProperty('--sfr-sub', p.sub);
     modal.style.setProperty('--sfr-accent', frTheme.accent || '#18181B');
   }
-  // ========== 4. 样式与 UI 渲染（第 2 段 / 共 2 段） ==========
+
   function ensureFrStyles() {
-    if (doc.getElementById('st_sum_fr_style_v50')) return;
+    if (doc.getElementById('st_sum_fr_style_v51')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_fr_style_v50';
+    st.id = 'st_sum_fr_style_v51';
     st.textContent = `
       .sfr-svg{display:inline-block;vertical-align:middle;flex:none}
       #st_sum_modal .sum-pane[data-pane="friends"].active{background:var(--sfr-bg,#FFF);margin:-13px;padding:14px 15px 16px;min-height:calc(100% + 26px);gap:0}
@@ -666,8 +662,8 @@
       doc.getElementById('sfr_fp_id').onclick = () => { try { win.navigator.clipboard.writeText(fr.id); toast('已复制好友码：' + fr.id); } catch (e) {} };
       doc.getElementById('sfr_fp_rename').onclick = () => { const next = win.prompt('修改好友备注名：', fr.name); if (next && next.trim()) { fr.name = next.trim(); saveFriends(); toast('备注已修改'); refreshFriendsUI(); } };
       doc.getElementById('sfr_fp_special').onclick = () => { fr.special = !fr.special; saveFriends(); toast(fr.special ? `已将「${fr.name}」设为特别关心` : '已取消特别关心', 'info'); refreshFriendsUI(); };
-      doc.getElementById('sfr_fp_like').onclick = () => { const conn = conns.get(fr.id); if (!conn || !conn.open) { connectToFriend(fr.id); return toast('好友当前离线', 'warning'); } conn.send({ type: 'like', name: profile.name }); fr.likes = (fr.likes || 0) + 1; saveFriends(); toast(`已赞了 ${fr.name}`); refreshFriendsUI(); };
-      doc.getElementById('sfr_fp_sendmsg').onclick = () => { connectToFriend(fr.id); activeProfileFriendId = null; activeChatFriendId = fr.id; showChatMenu = false; refreshFriendsUI(); };
+      doc.getElementById('sfr_fp_like').onclick = () => { const conn = conns.get(fr.id); if (!conn || !conn.open) { connectToFriend(fr.id, true); return toast('好友当前离线', 'warning'); } conn.send({ type: 'like', name: profile.name }); fr.likes = (fr.likes || 0) + 1; saveFriends(); toast(`已赞了 ${fr.name}`); refreshFriendsUI(); };
+      doc.getElementById('sfr_fp_sendmsg').onclick = () => { connectToFriend(fr.id, true); activeProfileFriendId = null; activeChatFriendId = fr.id; showChatMenu = false; refreshFriendsUI(); };
       doc.getElementById('sfr_fp_delete').onclick = () => { if (!win.confirm(`确定删除好友「${fr.name}」吗？`)) return; friends = friends.filter(x => x.id !== fr.id); saveFriends(); activeProfileFriendId = null; toast('已删除好友', 'info'); refreshFriendsUI(); };
       return;
     }
@@ -722,8 +718,8 @@
         doc.getElementById('sum_fr_m_rename').onclick = () => { showChatMenu = false; const next = win.prompt('修改好友备注名：', fr.name); if (next && next.trim()) { fr.name = next.trim(); saveFriends(); toast('备注已修改'); } refreshFriendsUI(); };
         doc.getElementById('sum_fr_m_clear').onclick = () => { showChatMenu = false; if (!win.confirm('确定清空与该好友的本地聊天记录吗？')) return; fr.msgs = []; saveFriends(); toast('已清空记录', 'info'); refreshFriendsUI(); };
         doc.getElementById('sum_fr_m_del').onclick = () => { showChatMenu = false; if (!win.confirm(`确定删除好友「${fr.name}」吗？`)) return; friends = friends.filter(x => x.id !== fr.id); saveFriends(); activeChatFriendId = null; toast('已删除好友', 'info'); refreshFriendsUI(); };
-        doc.getElementById('sum_fr_like_btn').onclick = () => { const conn = conns.get(fr.id); if (!conn || !conn.open) { connectToFriend(fr.id); return toast('好友当前离线', 'warning'); } conn.send({ type: 'like', name: profile.name }); fr.likes = (fr.likes || 0) + 1; saveFriends(); toast(`已赞了 ${fr.name}`); };
-        doc.getElementById('sum_fr_poke_btn').onclick = () => { const conn = conns.get(fr.id); if (!conn || !conn.open) { connectToFriend(fr.id); return toast('好友当前离线', 'warning'); } conn.send({ type: 'poke', name: profile.name }); toast(`已戳了戳 ${fr.name}`); };
+        doc.getElementById('sum_fr_like_btn').onclick = () => { const conn = conns.get(fr.id); if (!conn || !conn.open) { connectToFriend(fr.id, true); return toast('好友当前离线', 'warning'); } conn.send({ type: 'like', name: profile.name }); fr.likes = (fr.likes || 0) + 1; saveFriends(); toast(`已赞了 ${fr.name}`); };
+        doc.getElementById('sum_fr_poke_btn').onclick = () => { const conn = conns.get(fr.id); if (!conn || !conn.open) { connectToFriend(fr.id, true); return toast('好友当前离线', 'warning'); } conn.send({ type: 'poke', name: profile.name }); toast(`已戳了戳 ${fr.name}`); };
 
         const doSend = (type = 'chat', customText = '', customChar = '') => {
           const inp = doc.getElementById('sum_fr_chat_inp');
@@ -733,7 +729,7 @@
           const conn = conns.get(fr.id);
           const isOpen = !!(conn && conn.open);
           if (isOpen) conn.send({ type, text: txt, charName: customChar, time, name: profile.name });
-          else connectToFriend(fr.id);
+          else connectToFriend(fr.id, true);
           if (!Array.isArray(fr.msgs)) fr.msgs = [];
           fr.msgs.push({ from: 'me', type, text: txt, charName: customChar, time, pending: !isOpen });
           saveFriends();
@@ -747,7 +743,7 @@
           const last = c.chat[c.chat.length - 1];
           const clean = (last.mes || '').replace(/<think>[\s\S]*?<\/think>|<details[\s\S]*?<\/details>|<[^>]+>/gi, '').trim().slice(0, 260);
           if (!clean) return toast('最新楼层为空', 'warning');
-                    doSend('quote', clean + (last.mes.length > 260 ? '...' : ''), last.name || c.name2 || '角色');
+          doSend('quote', clean + (last.mes.length > 260 ? '...' : ''), last.name || c.name2 || '角色');
         };
       }
 
@@ -764,6 +760,10 @@
 
       const msgBox = doc.getElementById('sum_fr_msg_box');
       if (!msgBox) return;
+      const renderKey = fr.id + '_' + (fr.msgs ? fr.msgs.length : 0) + '_' + (fr.msgs?.slice(-1)[0]?.pending ? '1' : '0');
+      if (isSameChat && msgBox.dataset.renderKey === renderKey) return;
+      msgBox.dataset.renderKey = renderKey;
+
       const wasAtBottom = (msgBox.scrollHeight - msgBox.scrollTop - msgBox.clientHeight) < 60;
       msgBox.innerHTML = '';
 
@@ -861,7 +861,7 @@
     if (latestWhisper) {
       pane.querySelector('.sfr-whisper-name').textContent = latestWhisper.name;
       pane.querySelector('.sfr-whisper-txt').textContent = latestWhisper.text;
-      doc.getElementById('sfr_whisper_reply').onclick = () => { activeChatFriendId = latestWhisper.fid; connectToFriend(latestWhisper.fid); refreshFriendsUI(); };
+      doc.getElementById('sfr_whisper_reply').onclick = () => { activeChatFriendId = latestWhisper.fid; connectToFriend(latestWhisper.fid, true); refreshFriendsUI(); };
     }
     doc.getElementById('sfr_prof_name').textContent = profile.name;
     doc.getElementById('sfr_prof_bio').textContent = profile.bio || '';
@@ -883,7 +883,7 @@
       const el = doc.createElement('div'); el.className = 'sfr-f-item';
       el.innerHTML = `<div class="sfr-f-ring ${meta.online ? 'online' : ''}"><div class="sfr-f-av">${avHTML(f.avatar, f.name)}</div><span class="sfr-f-badge ${f.special ? 'special' : ''}">${ICONS.starSolid(8)}</span>${f.unread > 0 ? `<span class="sfr-f-unread">${f.unread}</span>` : ''}</div><div class="sfr-f-name"></div>`;
       el.querySelector('.sfr-f-name').textContent = f.name;
-      el.onclick = () => { connectToFriend(f.id); activeProfileFriendId = f.id; activeChatFriendId = null; refreshFriendsUI(); };
+      el.onclick = () => { connectToFriend(f.id, true); activeProfileFriendId = f.id; activeChatFriendId = null; refreshFriendsUI(); };
       fRow.appendChild(el);
     });
     const addEl = doc.createElement('div'); addEl.className = 'sfr-f-item';
@@ -894,7 +894,7 @@
       const fid = (doc.getElementById('sfr_add_fid').value || '').trim(), fname = (doc.getElementById('sfr_add_fname').value || '').trim() || fid;
       if (!fid || fid === myId) return toast('请输入有效好友码', 'warning');
       if (!friends.some(x => x.id === fid)) { friends.unshift({ id: fid, name: fname, avatar: '', banner: '', bio: '', likes: 0, friendsCount: 0, charsCount: 0, special: false, unread: 0, msgs: [] }); saveFriends(); }
-      connectToFriend(fid); showAddBox = false; toast(`已添加：${fname}`); refreshFriendsUI();
+      connectToFriend(fid, true); showAddBox = false; toast(`已添加：${fname}`); refreshFriendsUI();
     };
 
     pane.querySelectorAll('.sfr-nav-item').forEach(it => { it.onclick = () => { subTab = it.dataset.st; activeAppId = null; refreshFriendsUI(); }; });
@@ -970,8 +970,8 @@
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_ig_all_in_one_v50) return;
-  win.__st_sum_ig_all_in_one_v50 = true;
+  if (win.__st_sum_ig_all_in_one_v51) return;
+  win.__st_sum_ig_all_in_one_v51 = true;
 
   const K_STICKERS = 'st_sum_custom_stickers_v1';
   const K_CFG = 'st_sum_chat_style_cfg_v2';
@@ -1010,9 +1010,9 @@
   }
 
   function applyAllChatCSS() {
-    let st = doc.getElementById('sum_ig_all_css_v50');
+    let st = doc.getElementById('sum_ig_all_css_v51');
     if (st) st.remove();
-    st = doc.createElement('style'); st.id = 'sum_ig_all_css_v50';
+    st = doc.createElement('style'); st.id = 'sum_ig_all_css_v51';
     const fs = Number(cfg.fontSize) || 13, rad = Number(cfg.radius) || 20;
     const padV = Math.max(6, Math.round(fs * 0.54)), padH = Math.max(10, Math.round(fs * 0.92));
     const meTxt = getContrastText(cfg.meBg), themTxt = getContrastText(cfg.themBg), bgImg = getBgImg();
@@ -1295,7 +1295,6 @@
       mgrBtn.onclick = () => { manageMode = !manageMode; mgrBtn.textContent = manageMode ? '完成' : '管理'; renderStickerGrid(grid); };
 
       const fileInp = doc.createElement('input'); fileInp.type = 'file'; fileInp.accept = 'image/*'; fileInp.style.display = 'none';
-      // 控制联机发送图片在安全体积内，既清晰又不断连
       fileInp.onchange = e => { const f = e.target.files?.[0]; if (!f) return; compressLongHD(f, 520, 960, 0.72, dataUrl => sendRaw(`[IMG:${dataUrl}]`)); fileInp.value = ''; };
       foot.appendChild(fileInp);
 
@@ -1327,211 +1326,3 @@
     }
   }, 250);
 })();
-// ==========================================================================
-// 📡 【Sum好友联机 · 终极云端实时在线雷达 & 消息秒达引擎 (v6.0 免打洞直连版)】
-// 📌 直接粘贴在 play.js 最末尾！一进酒馆自动后台上线，100%穿透手机流量与Wi-Fi
-// ==========================================================================
-(function () {
-  const win = window.parent || window;
-  const doc = win.document;
-  if (win.__st_sum_cloud_radar_v60) return;
-  win.__st_sum_cloud_radar_v60 = true;
-
-  const K_MY_ID = 'st_sum_friend_myid_v1';
-  const K_PROFILE = 'st_sum_friend_profile_v3';
-  const K_FRIENDS = 'st_sum_friends_list_v1';
-
-  const lsGet = k => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
-  const lsSet = (k, v) => { try { win.localStorage.setItem(k, v); } catch (e) {} };
-  const getCtx = () => (win.SillyTavern && typeof win.SillyTavern.getContext === 'function') ? win.SillyTavern.getContext() : null;
-  const getCurChar = () => { const c = getCtx(); return (c && c.name2) ? c.name2 : ''; };
-  const toast = (m, t = 'info') => { if (win.toastr && win.toastr[t]) win.toastr[t](m, 'Sum好友雷达'); };
-
-  const myId = lsGet(K_MY_ID) || '';
-  if (!myId) return;
-
-  // 实时在线表：fid -> { online, charName, name, lastSeen }
-  const cloudOnlineMap = new Map();
-  win.__sumCloudOnline = cloudOnlineMap;
-
-  function getMyProfile() {
-    let p = { name: lsGet('st_sum_friend_myname_v1') || '宿命', bio: '', likes: 0 };
-    try { Object.assign(p, JSON.parse(lsGet(K_PROFILE) || '{}')); } catch (e) {}
-    return p;
-  }
-  function getFriendsList() {
-    try { return JSON.parse(lsGet(K_FRIENDS) || '[]'); } catch (e) { return []; }
-  }
-
-  // 加载轻量 MQTT WebSocket 客户端（走标准 443 HTTPS 端口，国内4G/5G/WiFi 100%秒连）
-  function loadMQTT(cb) {
-    if (win.mqtt) return cb();
-    const sc = doc.createElement('script');
-    sc.src = 'https://cdn.jsdelivr.net/npm/mqtt@5.3.4/dist/mqtt.min.js';
-    sc.onload = () => cb();
-    doc.head.appendChild(sc);
-  }
-
-  let client = null;
-  const TOPIC_PREFIX = 'st_sum_fr_v6/';
-
-  function broadcastMyPresence(targetFid = 'all') {
-    if (!client || !client.connected) return;
-    const prof = getMyProfile();
-    const c = getCtx();
-    const payload = JSON.stringify({
-      type: 'presence',
-      from: myId,
-      name: prof.name,
-      bio: prof.bio || '',
-      likes: prof.likes || 0,
-      charsCount: (c && Array.isArray(c.characters)) ? c.characters.length : 0,
-      charName: getCurChar(),
-      ts: Date.now()
-    });
-    if (targetFid !== 'all') {
-      client.publish(`${TOPIC_PREFIX}inbox/${targetFid}`, payload, { qos: 0 });
-    } else {
-      // 给自己所有好友的收件箱 + 公共状态频道同时发心跳
-      client.publish(`${TOPIC_PREFIX}status/${myId}`, payload, { qos: 0, retain: true });
-      getFriendsList().forEach(f => {
-        if (f && f.id) client.publish(`${TOPIC_PREFIX}inbox/${f.id}`, payload, { qos: 0 });
-      });
-    }
-  }
-
-  function subscribeAllFriends() {
-    if (!client || !client.connected) return;
-    client.subscribe(`${TOPIC_PREFIX}inbox/${myId}`);
-    getFriendsList().forEach(f => {
-      if (f && f.id) client.subscribe(`${TOPIC_PREFIX}status/${f.id}`);
-    });
-  }
-
-  loadMQTT(() => {
-    // 使用 EMQX 全球高可用 WSS 443 节点
-    client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-      clientId: `sum_${myId}_${Math.random().toString(16).slice(2, 6)}`,
-      clean: true,
-      keepalive: 30,
-      reconnectPeriod: 3000
-    });
-
-    client.on('connect', () => {
-      subscribeAllFriends();
-      broadcastMyPresence('all');
-      forceSyncUI();
-    });
-
-    client.on('message', (topic, message) => {
-      try {
-        const data = JSON.parse(message.toString());
-        if (!data || !data.from || data.from === myId) return;
-        const fid = data.from;
-        // 超过 45 秒的陈旧保留消息忽略
-        if (data.ts && Math.abs(Date.now() - data.ts) > 45000 && topic.includes('/status/')) return;
-
-        const wasOnline = cloudOnlineMap.get(fid)?.online;
-        cloudOnlineMap.set(fid, {
-          online: data.type !== 'offline',
-          charName: data.charName || '',
-          name: data.name || fid,
-          bio: data.bio,
-          likes: data.likes,
-          charsCount: data.charsCount,
-          lastSeen: Date.now()
-        });
-
-        // 好友刚上线时：如果他还没收到我的状态，我立刻回敬一个在线包，实现秒级双向亮灯！
-        if (!wasOnline && data.type === 'presence') {
-          broadcastMyPresence(fid);
-          const fr = getFriendsList().find(x => x.id === fid);
-          if (fr && fr.special) toast(`★ 特别关心「${fr.name || data.name}」上线了`);
-        }
-
-        // 如果对方通过云端发来私聊/戳一戳/点赞（当 PeerJS 被墙断连时自动兜底！）
-        if (data.type === 'cloud_poke') {
-          toast(`${data.name || fid} 戳了戳你`);
-        }
-        forceSyncUI();
-      } catch (e) {}
-    });
-  });
-
-  // 每 10 秒自动广播一次我的在线状态 & 正在聊的角色，并清理超过 35 秒未心跳的离线好友
-  win.setInterval(() => {
-    subscribeAllFriends();
-    broadcastMyPresence('all');
-    const now = Date.now();
-    cloudOnlineMap.forEach((v, k) => {
-      if (v.online && (now - v.lastSeen > 35000)) v.online = false;
-    });
-    forceSyncUI();
-  }, 10000);
-
-  // 关闭酒馆时主动广播离线
-  win.addEventListener('pagehide', () => {
-    if (client && client.connected) {
-      const bye = JSON.stringify({ type: 'offline', from: myId, ts: Date.now() });
-      client.publish(`${TOPIC_PREFIX}status/${myId}`, bye, { qos: 0, retain: true });
-    }
-  });
-
-  // 强制把云端真实在线状态实时渲染到界面上（好友列表绿圈 + 主页在线 + 私聊顶栏）
-  function forceSyncUI() {
-    const isMqttReady = !!(client && client.connected);
-
-    // 1. 我的「FRIENDS」右侧总在线指示灯：只要云端连上就亮绿灯
-    doc.querySelectorAll('.sfr-friends-sec .sfr-online-pill').forEach(pill => {
-      const dot = pill.querySelector('.sfr-dot');
-      const txt = pill.querySelector('span:last-child');
-      if (dot && isMqttReady) dot.style.background = '#10B981';
-      if (txt && isMqttReady) txt.textContent = '在线';
-    });
-
-    // 2. 好友横向列表头像绿圈
-    const fList = getFriendsList();
-    const sorted = [...fList].sort((a, b) => (b.special ? 1 : 0) - (a.special ? 1 : 0));
-    const rings = doc.querySelectorAll('#sfr_friends_row .sfr-f-ring');
-    rings.forEach((ring, idx) => {
-      const f = sorted[idx];
-      if (!f) return;
-      const st = cloudOnlineMap.get(f.id);
-      if (st && st.online) ring.classList.add('online');
-    });
-
-    // 3. 好友个人主页顶栏在线状态 + 在聊角色
-    const fpIdEl = doc.getElementById('sfr_fp_id');
-    if (fpIdEl) {
-      const fid = (fpIdEl.textContent || '').replace(/^@/, '').trim();
-      const st = cloudOnlineMap.get(fid);
-      if (st && st.online) {
-        const pill = doc.querySelector('.sfr-fp-top .sfr-online-pill');
-        if (pill) {
-          const dot = pill.querySelector('.sfr-dot');
-          const txt = pill.querySelector('span:last-child');
-          if (dot) dot.style.background = '#10B981';
-          if (txt) txt.textContent = st.charName ? `在聊：${st.charName}` : '在线';
-        }
-      }
-    }
-
-    // 4. 私聊窗口顶栏绿点与「在聊：xxx」
-    const shell = doc.querySelector('.sfr-chat-shell');
-    if (shell && shell.dataset.fid) {
-      const fid = shell.dataset.fid;
-      const st = cloudOnlineMap.get(fid);
-      if (st && st.online) {
-        const dot = doc.getElementById('sum_chat_sdot');
-        const txt = doc.getElementById('sum_chat_stxt');
-        const inp = doc.getElementById('sum_fr_chat_inp');
-        if (dot) dot.style.background = '#10B981';
-        if (txt) txt.textContent = st.charName ? `在聊：${st.charName}` : '在线';
-        if (inp && inp.placeholder.includes('离线')) inp.placeholder = 'Message...';
-      }
-    }
-  }
-
-  win.setInterval(forceSyncUI, 600);
-})();
-
