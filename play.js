@@ -1762,3 +1762,69 @@
     enhanceChatMessages();
   }, 300);
 })();
+// ========== Ins 底栏动态切换补丁（没字隐发送键 + 打字隐图标 + 间距优化） ==========
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_ig_bar_fix_v1) return;
+  win.__st_sum_ig_bar_fix_v1 = true;
+
+  if (!doc.getElementById('sum_ig_bar_fix_css')) {
+    const st = doc.createElement('style');
+    st.id = 'sum_ig_bar_fix_css';
+    st.textContent = `
+      .sfr-chat-foot {
+        padding: 8px 12px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+      #sum_ig_pill {
+        min-height: 44px !important;
+        padding: 4px 8px 4px 5px !important;
+        gap: 4px !important;
+        background: #F2F3F5 !important;
+      }
+      #sum_ig_pill #sum_fr_chat_inp {
+        background: transparent !important;
+        border: none !important;
+        padding: 6px 6px !important;
+        font-size: 14.5px !important;
+        line-height: 1.3 !important;
+      }
+      #sum_ig_pill .sfr-ig-cam {
+        width: 34px !important;
+        height: 34px !important;
+        margin-right: 2px !important;
+      }
+      #sum_ig_pill .sfr-ig-icon {
+        width: 34px !important;
+        height: 34px !important;
+      }
+      #sum_ig_pill.has-text .sfr-ig-icon {
+        display: none !important;
+      }
+      #sum_ig_pill:not(.has-text) #sum_fr_chat_send {
+        display: none !important;
+      }
+      #sum_ig_pill.has-text #sum_fr_chat_send {
+        display: flex !important;
+        width: 34px !important;
+        height: 34px !important;
+      }
+    `;
+    doc.head.appendChild(st);
+  }
+
+  function syncPillState() {
+    const pill = doc.getElementById('sum_ig_pill');
+    const inp = doc.getElementById('sum_fr_chat_inp');
+    if (!pill || !inp) return;
+    pill.classList.toggle('has-text', inp.value.trim().length > 0);
+    if (inp.dataset.igSyncBound !== '1') {
+      inp.dataset.igSyncBound = '1';
+      inp.addEventListener('input', () => {
+        pill.classList.toggle('has-text', inp.value.trim().length > 0);
+      });
+    }
+  }
+
+  win.setInterval(syncPillState, 200);
+})();
