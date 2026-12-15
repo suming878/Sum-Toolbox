@@ -403,17 +403,40 @@
     hookToastr();
   }, 500);
 })();
-// Sum-Toolbox UI 补丁 v2.2：全浏览器全屏 + 屏蔽蓝色默认弹窗 + 仅保留白色 iOS 顶部横幅
+// Sum-Toolbox UI 补丁 v2.3：全浏览器全屏 + 纯白不透明带头像推送横幅 + 屏蔽蓝框
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_ui_patch_v22) return;
-  win.__st_sum_ui_patch_v22 = true;
+  if (win.__st_sum_ui_patch_v23) return;
+  win.__st_sum_ui_patch_v23 = true;
+
+  // 缓存好友头像表（从 play.js 的 IndexedDB 自动读取）
+  let avatarMap = new Map();
+  function refreshAvatarCache() {
+    if (!win.indexedDB) return;
+    try {
+      const req = win.indexedDB.open('ST_Sum_Friends_DB_v1', 1);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('kv')) return;
+        const g = db.transaction('kv', 'readonly').objectStore('kv').get('friends_full');
+        g.onsuccess = () => {
+          const list = g.result && Array.isArray(g.result.v) ? g.result.v : [];
+          const next = new Map();
+          list.forEach(f => {
+            if (f && f.name && f.avatar) next.set(f.name.trim(), f.avatar);
+          });
+          avatarMap = next;
+        };
+      };
+    } catch (e) {}
+  }
+  refreshAvatarCache();
 
   function injectStyle() {
-    if (doc.getElementById('st_sum_ui_patch_css_v22')) return;
+    if (doc.getElementById('st_sum_ui_patch_css_v23')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_ui_patch_css_v22';
+    st.id = 'st_sum_ui_patch_css_v23';
     st.textContent = `
       /* 1. 彻底隐藏在线时长悬浮球 */
       #st_sum_online_pill { display: none !important; }
@@ -421,66 +444,50 @@
       /* 2. 全浏览器兼容全屏 */
       #st_sum_overlay {
         position: fixed !important;
-        top: 0 !important;
-        right: 0 !important;
-        bottom: 0 !important;
-        left: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        padding: 0 !important;
-        margin: 0 !important;
+        top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+        width: 100% !important; height: 100% !important;
+        padding: 0 !important; margin: 0 !important;
         background: #F4F5F7 !important;
-        display: flex !important;
-        align-items: stretch !important;
-        justify-content: stretch !important;
+        display: flex !important; align-items: stretch !important; justify-content: stretch !important;
         box-sizing: border-box !important;
       }
       #st_sum_modal {
         position: relative !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        height: 100% !important;
-        max-height: 100% !important;
-        margin: 0 !important;
-        border-radius: 0 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        overflow: hidden !important;
-        box-sizing: border-box !important;
+        width: 100% !important; max-width: 100% !important;
+        height: 100% !important; max-height: 100% !important;
+        margin: 0 !important; border-radius: 0 !important;
+        display: flex !important; flex-direction: column !important;
+        overflow: hidden !important; box-sizing: border-box !important;
         padding-top: env(safe-area-inset-top, 0px) !important;
         padding-bottom: env(safe-area-inset-bottom, 0px) !important;
       }
       #st_sum_modal > .sum-head { flex: none !important; }
       #st_sum_modal > .sum-body {
-        flex: 1 1 auto !important;
-        min-height: 0 !important;
-        overflow-y: auto !important;
-        -webkit-overflow-scrolling: touch !important;
+        flex: 1 1 auto !important; min-height: 0 !important;
+        overflow-y: auto !important; -webkit-overflow-scrolling: touch !important;
       }
 
-      /* 3. 阅读页顶部 iOS 风格消息通知横幅 */
+      /* 3. 纯白不透明、带真实头像的精致顶部推送弹窗 */
       #st_sum_ios_banner {
         position: fixed;
         top: calc(env(safe-area-inset-top, 0px) + 10px);
         left: 50%;
-        transform: translateX(-50%) translateY(-120%);
-        width: calc(100% - 24px);
-        max-width: 390px;
+        transform: translateX(-50%) translateY(-130%);
+        width: calc(100% - 28px);
+        max-width: 380px;
         z-index: 9999999;
-        background: rgba(255, 255, 255, 0.94);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
+        background: #FFFFFF !important;
         color: #111827;
-        border: 1px solid rgba(0, 0, 0, 0.08);
-        border-radius: 16px;
-        padding: 11px 14px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+        border: 1px solid #ECEEF2;
+        border-radius: 20px;
+        padding: 10px 14px 10px 11px;
+        box-shadow: 0 12px 32px rgba(17, 24, 39, 0.14), 0 2px 6px rgba(17, 24, 39, 0.06);
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 11px;
         opacity: 0;
         pointer-events: none;
-        transition: transform 0.28s cubic-bezier(.22, 1, .36, 1), opacity 0.22s ease;
+        transition: transform 0.3s cubic-bezier(.22, 1, .36, 1), opacity 0.22s ease;
         font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
         box-sizing: border-box;
       }
@@ -489,44 +496,133 @@
         opacity: 1;
         pointer-events: auto;
       }
-      .sum-bn-dot {
-        width: 8px; height: 8px; border-radius: 50%;
-        background: #10B981; flex: none;
+      .sum-bn-av {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #18181B;
+        color: #FFFFFF;
+        overflow: hidden;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        font-weight: 700;
+        border: 1px solid rgba(0, 0, 0, 0.06);
       }
-      .sum-bn-body { min-width: 0; flex: 1; }
-      .sum-bn-title { font-size: 12px; font-weight: 700; color: #111827; }
+      .sum-bn-av img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .sum-bn-body {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .sum-bn-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .sum-bn-title {
+        font-size: 13.5px;
+        font-weight: 700;
+        color: #111827;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sum-bn-time {
+        font-size: 10.5px;
+        color: #9CA3AF;
+        flex: none;
+      }
       .sum-bn-txt {
-        font-size: 13px; color: #374151; margin-top: 2px;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-size: 12.5px;
+        color: #4B5563;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.35;
       }
     `;
     doc.head.appendChild(st);
   }
 
+  // 解析发送人名字、正文和对应头像
+  function parseNotify(rawTitle, rawMsg) {
+    const str = String(rawMsg || '').trim();
+    let name = rawTitle === 'Sum群聊' ? '群聊消息' : '新消息';
+    let body = str;
+    let avatar = '';
+
+    // 匹配「★ 宿命：hello」或「宿命：hello」
+    const chatMatch = str.match(/^(?:★\s*)?([^：:]{1,24})[：:]\s*([\s\S]+)$/);
+    if (chatMatch) {
+      name = chatMatch[1].trim();
+      body = chatMatch[2].trim();
+      if (body.startsWith('[IMG:')) body = '[图片]';
+      else if (body.startsWith('[REPLY:')) body = body.replace(/^\[REPLY:[^\]]+\]\n?/, '').trim() || '[引用消息]';
+      else if (body.startsWith('[RECALL:')) body = '撤回了一条消息';
+      avatar = avatarMap.get(name) || '';
+    } else {
+      // 匹配上线 / 戳一戳 / 点赞里的好友名
+      for (const [fName, fAv] of avatarMap.entries()) {
+        if (str.includes(fName)) {
+          name = fName;
+          avatar = fAv;
+          break;
+        }
+      }
+    }
+    return { name, body, avatar };
+  }
+
   let bannerTimer = null;
-  function showTopBanner(title, msg) {
+  function showTopBanner(rawTitle, rawMsg) {
     injectStyle();
+    refreshAvatarCache();
+    const { name, body, avatar } = parseNotify(rawTitle, rawMsg);
+
     let el = doc.getElementById('st_sum_ios_banner');
     if (!el) {
       el = doc.createElement('div');
       el.id = 'st_sum_ios_banner';
-      el.innerHTML = `<span class="sum-bn-dot"></span><div class="sum-bn-body"><div class="sum-bn-title"></div><div class="sum-bn-txt"></div></div>`;
+      el.innerHTML = `
+        <div class="sum-bn-av"></div>
+        <div class="sum-bn-body">
+          <div class="sum-bn-top">
+            <span class="sum-bn-title"></span>
+            <span class="sum-bn-time">刚刚</span>
+          </div>
+          <div class="sum-bn-txt"></div>
+        </div>
+      `;
       el.onclick = () => el.classList.remove('show');
       doc.body.appendChild(el);
     }
-    el.querySelector('.sum-bn-title').textContent = title || '新消息';
-    el.querySelector('.sum-bn-txt').textContent = msg || '';
+
+    const avEl = el.querySelector('.sum-bn-av');
+    avEl.innerHTML = avatar ? `<img src="${avatar}">` : `<span>${name.slice(0, 1)}</span>`;
+    el.querySelector('.sum-bn-title').textContent = name;
+    el.querySelector('.sum-bn-txt').textContent = body;
+
     el.classList.add('show');
     win.clearTimeout(bannerTimer);
-    bannerTimer = win.setTimeout(() => el.classList.remove('show'), 3500);
+    bannerTimer = win.setTimeout(() => el.classList.remove('show'), 3600);
   }
 
   win.sumNotify = (msg) => showTopBanner('Sum好友联机', msg);
 
-  // 拦截好友/群聊通知并直接屏蔽原版蓝色弹窗
   function hookToastr() {
-    if (!win.toastr || win.toastr.__sumBannerHookedV22) return;
-    win.toastr.__sumBannerHookedV22 = true;
+    if (!win.toastr || win.toastr.__sumBannerHookedV23) return;
+    win.toastr.__sumBannerHookedV23 = true;
     ['info', 'success'].forEach(fn => {
       const orig = win.toastr[fn];
       if (typeof orig !== 'function') return;
