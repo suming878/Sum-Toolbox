@@ -1314,197 +1314,195 @@
     renderImagesInChat();
   }, 400);
 })();
-// ========== Sum好友私聊扩展补丁：韩系极简风(全SVG无Emoji) + 高清发图 + URL表情包 (v2.1) ==========
+// ========== Sum好友私聊扩展补丁：Ins DM 合并气泡风 + 左对齐顶栏 + 高清发图 + URL表情包 (v2.2) ==========
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_chat_media_v21) return;
-  win.__st_sum_chat_media_v21 = true;
+  if (win.__st_sum_chat_media_v22) return;
+  win.__st_sum_chat_media_v22 = true;
 
   const K_STICKERS = 'st_sum_custom_stickers_v1';
   const lsGet = (k) => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { win.localStorage.setItem(k, v); } catch (e) {} };
-
   const loadStickers = () => { try { return JSON.parse(lsGet(K_STICKERS) || '[]'); } catch (e) { return []; } };
   const saveStickers = (arr) => lsSet(K_STICKERS, JSON.stringify(arr));
 
-  // 纯单色极细线框 SVG 图标库（绝不触发系统 Emoji）
+  // 全套 Ins 极简线框 SVG 图标
   const SVG = {
-    plus: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`,
-    smile: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 14.5c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2"/><line x1="9" y1="9.5" x2="9.01" y2="9.5" stroke-width="2.2"/><line x1="15" y1="9.5" x2="15.01" y2="9.5" stroke-width="2.2"/></svg>`,
-    send: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>`,
-    image: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-3.8-3.8a2 2 0 0 0-2.8 0L6 21"/></svg>`
+    cam: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`,
+    img: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-3.8-3.8a2 2 0 0 0-2.8 0L6 21"/></svg>`,
+    sticker: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/><path d="M10 16s.8 1 2 1c1.3 0 2-1 2-1"/><path d="M8 13h0"/><path d="M16 13h0"/></svg>`,
+    plus: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>`,
+    send: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>`
   };
 
-  // 1. 韩系极简 DM 样式（Kakao / Bubble / Weverse 质感）
-  function injectKoreanStyleCSS() {
-    if (doc.getElementById('sum_fr_chat_v21_css')) return;
+  // 1. Ins DM 样式（左对齐顶栏 + 合并气泡 + 底部大药丸）
+  function injectIgCSS() {
+    if (doc.getElementById('sum_fr_ig_v22_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_fr_chat_v21_css';
+    st.id = 'sum_fr_ig_v22_css';
     st.textContent = `
-      .sfr-chat-shell {
-        background: #FFFFFF !important;
-      }
+      .sfr-chat-shell { background: #FFFFFF !important; }
+
+      /* Ins 左对齐顶栏 */
       .sfr-chat-bar {
-        background: rgba(255, 255, 255, 0.94) !important;
-        backdrop-filter: blur(16px) !important;
-        -webkit-backdrop-filter: blur(16px) !important;
-        border-bottom: 1px solid #F2F4F6 !important;
-        padding: 10px 10px 9px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        background: rgba(255, 255, 255, 0.96) !important;
+        backdrop-filter: blur(14px) !important;
+        -webkit-backdrop-filter: blur(14px) !important;
+        border-bottom: 1px solid #F2F3F5 !important;
+        padding: 8px 10px !important;
       }
-      .sfr-bar-name {
-        font-size: 15px !important;
-        font-weight: 600 !important;
-        color: #191F28 !important;
-        letter-spacing: -0.3px;
+      .sfr-bar-center {
+        flex: 1 !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 10px !important;
+        text-align: left !important;
       }
-      .sfr-bar-status {
-        font-size: 10.5px !important;
-        color: #8B95A1 !important;
+      #sum_ig_top_av {
+        width: 34px; height: 34px; border-radius: 50%;
+        background: #E5E7EB; overflow: hidden; flex: none;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 13px; font-weight: 600; color: #4B5563;
       }
+      #sum_ig_top_av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .sfr-ig-top-meta { display: flex; flex-direction: column; min-width: 0; }
+      .sfr-bar-name { font-size: 14.5px !important; font-weight: 700 !important; color: #111827 !important; line-height: 1.25; }
+      .sfr-bar-status { font-size: 11px !important; color: #8E8E93 !important; margin-top: 1px !important; }
+
+      /* 消息列表区：紧凑间距，靠组间距区分发言人 */
       #sum_fr_msg_box {
         background: #FFFFFF !important;
-        padding: 16px 14px 20px !important;
-        gap: 14px !important;
+        padding: 14px 12px 18px !important;
+        gap: 0 !important;
       }
-      /* Kakao 同款微圆角方头像 (Squircle) */
-      #sum_fr_msg_box > div > div:first-child {
-        width: 36px !important;
-        height: 36px !important;
-        border-radius: 13px !important;
-        border: 1px solid rgba(0, 0, 0, 0.04);
-        box-shadow: none !important;
+      #sum_fr_msg_box > div.ig-row {
+        align-items: flex-end !important;
+        gap: 8px !important;
+        margin-top: 3px !important;
       }
-      /* 我方气泡：极简炭黑/主题色，去重阴影 */
-      #sum_fr_msg_box > div[style*="row-reverse"] > div:last-child > div:first-child {
-        border-radius: 18px 6px 18px 18px !important;
-        padding: 9px 13.5px !important;
-        font-size: 13.5px !important;
-        line-height: 1.48 !important;
-        letter-spacing: -0.15px;
-        box-shadow: none !important;
+      #sum_fr_msg_box > div.ig-row.ig-new-group {
+        margin-top: 14px !important;
       }
-      /* 对方气泡：韩系柔和雾灰，扁平干净 */
-      #sum_fr_msg_box > div:not([style*="row-reverse"]) > div:last-child > div:first-child {
-        border-radius: 6px 18px 18px 18px !important;
-        padding: 9px 13.5px !important;
-        font-size: 13.5px !important;
-        line-height: 1.48 !important;
-        letter-spacing: -0.15px;
-        background: #F2F4F6 !important;
-        color: #191F28 !important;
-        box-shadow: none !important;
-      }
-      /* 彻底修复图片气泡外面的厚白框 */
-      #sum_fr_msg_box > div > div:last-child > div[data-sum-img-parsed="1"] {
-        padding: 0 !important;
-        background: transparent !important;
-        box-shadow: none !important;
-        border: none !important;
-        border-radius: 14px !important;
-        overflow: hidden;
-      }
-      /* 时间戳：极轻量化 */
-      #sum_fr_msg_box > div > div:last-child > span {
-        font-size: 9.5px !important;
-        color: #B0B8C1 !important;
-        margin-top: 4px !important;
+      #sum_fr_msg_box > div.ig-row:first-child {
+        margin-top: 0 !important;
       }
 
-      /* 底部输入区：韩系悬浮药丸风 */
+      /* 自己这边完全隐藏头像；对方只在每组最后一条左下角显示 28px 小圆头像 */
+      #sum_fr_msg_box > div.ig-me > div:first-child { display: none !important; }
+      #sum_fr_msg_box > div.ig-them > div:first-child {
+        width: 28px !important; height: 28px !important;
+        border-radius: 50% !important; margin-top: 0 !important;
+        box-shadow: none !important;
+      }
+      #sum_fr_msg_box > div.ig-them.ig-hide-av > div:first-child {
+        visibility: hidden !important;
+      }
+
+      /* 气泡基础样式 */
+      #sum_fr_msg_box > div.ig-row > div:last-child { max-width: 74% !important; }
+      #sum_fr_msg_box > div.ig-row > div:last-child > div:first-child {
+        padding: 9px 14px !important;
+        font-size: 14px !important;
+        line-height: 1.42 !important;
+        box-shadow: none !important;
+        border-radius: 20px !important;
+      }
+      #sum_fr_msg_box > div.ig-me > div:last-child > div:first-child {
+        background: #262626 !important;
+        color: #FFFFFF !important;
+      }
+      #sum_fr_msg_box > div.ig-them > div:last-child > div:first-child {
+        background: #EFEFEF !important;
+        color: #111827 !important;
+      }
+
+      /* Ins 合并气泡圆角逻辑 */
+      #sum_fr_msg_box > div.ig-me.ig-first > div:last-child > div:first-child { border-radius: 20px 20px 5px 20px !important; }
+      #sum_fr_msg_box > div.ig-me.ig-mid > div:last-child > div:first-child { border-radius: 20px 5px 5px 20px !important; }
+      #sum_fr_msg_box > div.ig-me.ig-last > div:last-child > div:first-child { border-radius: 20px 5px 20px 20px !important; }
+
+      #sum_fr_msg_box > div.ig-them.ig-first > div:last-child > div:first-child { border-radius: 20px 20px 20px 5px !important; }
+      #sum_fr_msg_box > div.ig-them.ig-mid > div:last-child > div:first-child { border-radius: 5px 20px 20px 5px !important; }
+      #sum_fr_msg_box > div.ig-them.ig-last > div:last-child > div:first-child { border-radius: 5px 20px 20px 20px !important; }
+
+      /* 图片气泡无白边、无底色 */
+      #sum_fr_msg_box > div.ig-row > div:last-child > div[data-sum-img-parsed="1"] {
+        padding: 0 !important; background: transparent !important;
+        border-radius: 14px !important; overflow: hidden !important;
+      }
+
+      /* 默认隐藏时间戳，仅保留「待送达」微弱提示 */
+      #sum_fr_msg_box > div.ig-row > div:last-child > span {
+        display: none !important;
+      }
+      #sum_fr_msg_box > div.ig-row > div:last-child > span.ig-show-time {
+        display: block !important;
+        font-size: 9.5px !important;
+        color: #A1A1AA !important;
+        margin-top: 3px !important;
+      }
+
+      /* 底部 Ins 大药丸输入栏 */
       .sfr-chat-foot {
         background: #FFFFFF !important;
-        border-top: 1px solid #F2F4F6 !important;
-        padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+        border-top: none !important;
+        padding: 6px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
       }
-      /* + 号展开抽屉：韩系极简四宫格 */
       .sfr-chat-tools {
         display: none !important;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         gap: 8px !important;
         margin-bottom: 10px !important;
         padding: 10px;
-        background: #F9FAFB;
-        border: 1px solid #F2F4F6;
+        background: #F7F8FA;
         border-radius: 16px;
       }
-      .sfr-chat-tools.open {
-        display: grid !important;
-      }
+      .sfr-chat-tools.open { display: grid !important; }
       .sfr-chat-tools .sfr-mini-pill {
-        background: #FFFFFF !important;
-        color: #333D4B !important;
-        border: 1px solid #F2F4F6 !important;
-        border-radius: 12px !important;
-        padding: 10px 4px !important;
-        font-size: 11px !important;
-        font-weight: 500 !important;
-        flex-direction: column;
+        background: #FFFFFF !important; color: #262626 !important;
+        border: 1px solid #EFEFEF !important; border-radius: 12px !important;
+        padding: 9px 4px !important; font-size: 11.5px !important;
         justify-content: center;
-        align-items: center;
-        gap: 5px !important;
       }
-      .sfr-chat-input-bar {
-        display: flex !important;
-        align-items: center !important;
-        gap: 8px !important;
+      .sfr-ig-pill {
+        display: flex; align-items: center; gap: 6px;
+        background: #F2F3F5; border-radius: 99px;
+        padding: 4px 6px 4px 5px; width: 100%; box-sizing: border-box;
       }
-      .sfr-kr-pill-wrap {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        background: #F2F4F6;
-        border-radius: 22px;
-        padding: 2px 6px 2px 14px;
-        transition: background 0.15s;
+      .sfr-ig-cam {
+        width: 34px; height: 34px; border-radius: 50%;
+        background: #262626; color: #FFFFFF; border: none;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; flex: none; padding: 0;
       }
-      .sfr-kr-pill-wrap:focus-within {
-        background: #EBEEF2;
+      .sfr-ig-pill .sfr-chat-inp {
+        flex: 1; background: transparent !important; border: none !important;
+        padding: 7px 4px !important; font-size: 14px !important;
+        color: #111827 !important; min-width: 0;
       }
-      .sfr-kr-pill-wrap .sfr-chat-inp {
-        flex: 1;
-        background: transparent !important;
-        border: none !important;
-        padding: 8px 6px 8px 0 !important;
-        font-size: 13.5px !important;
-        color: #191F28 !important;
-        min-width: 0;
+      .sfr-ig-icon {
+        width: 32px; height: 32px; border-radius: 50%;
+        background: transparent; color: #262626; border: none;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; flex: none; padding: 0;
       }
-      .sfr-kr-svg-btn {
-        width: 34px;
-        height: 34px;
-        border-radius: 50%;
-        background: transparent;
-        color: #4E5968;
-        border: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        flex: none;
-        padding: 0;
-        transition: background 0.15s, color 0.15s;
-      }
-      .sfr-kr-svg-btn:active {
-        background: rgba(0, 0, 0, 0.05);
-        color: #191F28;
-      }
-      /* 圆形极简发送键 (↑) */
       #sum_fr_chat_send {
-        width: 34px !important;
-        height: 34px !important;
-        padding: 0 !important;
-        border-radius: 50% !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        flex: none !important;
+        width: 32px !important; height: 32px !important;
+        padding: 0 !important; border-radius: 50% !important;
+        background: #262626 !important; color: #FFF !important;
+        display: flex !important; align-items: center !important;
+        justify-content: center !important; flex: none !important;
       }
     `;
     doc.head.appendChild(st);
   }
 
-  // 2. 高清图片压缩（1080px / 0.85，文字清晰）
+  // 2. 高清压缩发图 (1080px / 0.85)
   function compressImgHD(file, cb) {
     const reader = new FileReader();
     reader.onload = () => {
@@ -1526,7 +1524,6 @@
     reader.readAsDataURL(file);
   }
 
-  // 3. 点击图片全屏高清预览
   function previewImage(src) {
     doc.getElementById('sum_img_preview_ov')?.remove();
     const ov = doc.createElement('div');
@@ -1540,61 +1537,94 @@
   function sendImgCode(src) {
     const inp = doc.getElementById('sum_fr_chat_inp');
     const sendBtn = doc.getElementById('sum_fr_chat_send');
-    if (inp && sendBtn) {
-      inp.value = `[IMG:${src}]`;
-      sendBtn.click();
-    }
+    if (inp && sendBtn) { inp.value = `[IMG:${src}]`; sendBtn.click(); }
   }
 
-  // 4. 渲染聊天里的图片和 URL 表情包（无白边）
-  function renderImagesInChat() {
+  // 3. 连续消息自动合并 + 顶栏头像同步 + 图片渲染
+  function enhanceChatMessages() {
     const box = doc.getElementById('sum_fr_msg_box');
     if (!box) return;
+
+    // 图片渲染
     box.querySelectorAll('div').forEach(el => {
       if (el.dataset.sumImgParsed === '1' || el.children.length > 0) return;
       const txt = (el.textContent || '').trim();
       const isDataImg = txt.startsWith('[IMG:data:image/') && txt.endsWith(']');
       const isUrlImg = (txt.startsWith('[IMG:http://') || txt.startsWith('[IMG:https://')) && txt.endsWith(']');
       if (!isDataImg && !isUrlImg) return;
-
       const src = txt.slice(5, -1);
       el.dataset.sumImgParsed = '1';
       el.innerHTML = '';
-
       const img = doc.createElement('img');
       img.src = src;
       img.style.cssText = isUrlImg
-        ? 'max-width:132px;max-height:132px;border-radius:12px;display:block;object-fit:contain;cursor:pointer;'
-        : 'max-width:210px;max-height:260px;border-radius:14px;display:block;object-fit:cover;cursor:pointer;border:1px solid rgba(0,0,0,.06);';
+        ? 'max-width:130px;max-height:130px;border-radius:12px;display:block;object-fit:contain;cursor:pointer;'
+        : 'max-width:205px;max-height:255px;border-radius:14px;display:block;object-fit:cover;cursor:pointer;';
       img.onclick = () => previewImage(src);
       el.appendChild(img);
     });
+
+    // 连续消息合并分组
+    const rows = Array.from(box.children).filter(el => !el.classList.contains('sfr-chat-empty'));
+    let friendAvHTML = '';
+    rows.forEach((row, i) => {
+      const isMe = row.style.flexDirection === 'row-reverse';
+      if (!isMe && !friendAvHTML && row.firstElementChild) {
+        friendAvHTML = row.firstElementChild.innerHTML;
+      }
+      const prevMe = i > 0 ? rows[i - 1].style.flexDirection === 'row-reverse' : null;
+      const nextMe = i < rows.length - 1 ? rows[i + 1].style.flexDirection === 'row-reverse' : null;
+      const samePrev = prevMe === isMe;
+      const sameNext = nextMe === isMe;
+
+      row.classList.add('ig-row', isMe ? 'ig-me' : 'ig-them');
+      row.classList.remove('ig-first', 'ig-mid', 'ig-last', 'ig-single', 'ig-hide-av', 'ig-new-group');
+
+      if (!samePrev) row.classList.add('ig-new-group');
+      if (!samePrev && !sameNext) row.classList.add('ig-single');
+      else if (!samePrev && sameNext) { row.classList.add('ig-first', 'ig-hide-av'); }
+      else if (samePrev && sameNext) { row.classList.add('ig-mid', 'ig-hide-av'); }
+      else { row.classList.add('ig-last'); }
+
+      // 仅在「待送达」时显示微弱时间提示，其余隐藏保持极简合并感
+      const tEl = row.lastElementChild?.querySelector('span');
+      if (tEl) {
+        const isPending = (tEl.textContent || '').includes('待送达') || (tEl.textContent || '').includes('Pending');
+        tEl.classList.toggle('ig-show-time', isPending && !sameNext);
+      }
+    });
+
+    // 同步顶栏头像
+    const topAv = doc.getElementById('sum_ig_top_av');
+    if (topAv) {
+      if (friendAvHTML) topAv.innerHTML = friendAvHTML;
+      else if (!topAv.innerHTML) {
+        const fn = doc.getElementById('sum_chat_fname')?.textContent || '友';
+        topAv.innerHTML = `<span>${fn.slice(0, 1)}</span>`;
+      }
+    }
   }
 
-  // 5. 注入韩系底栏（SVG + 号、药丸输入框内嵌 SVG 笑脸、圆形 ↑ 发送键）
+  // 4. 改造顶栏和底栏（Ins 结构）
   let manageMode = false;
-
   function renderStickerGrid(grid) {
     const list = loadStickers();
     grid.innerHTML = '';
     if (!list.length) {
-      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#8B95A1;font-size:11.5px;padding:18px 0;">暂无表情包，点右上角「+ 添加URL」</div>';
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#8E8E93;font-size:11.5px;padding:18px 0;">暂无表情包，点右上角「+ 添加URL」</div>';
       return;
     }
     list.forEach((url, idx) => {
       const cell = doc.createElement('div');
-      cell.style.cssText = 'position:relative;aspect-ratio:1/1;background:#FFF;border-radius:12px;overflow:hidden;border:1px solid #F2F4F6;cursor:pointer;display:flex;align-items:center;justify-content:center;';
+      cell.style.cssText = 'position:relative;aspect-ratio:1/1;background:#FFF;border-radius:10px;overflow:hidden;border:1px solid #EFEFEF;cursor:pointer;';
       cell.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
       if (manageMode) {
         const del = doc.createElement('span');
         del.textContent = '✕';
-        del.style.cssText = 'position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:rgba(25,31,40,.85);color:#FFF;font-size:10px;display:flex;align-items:center;justify-content:center;';
+        del.style.cssText = 'position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.78);color:#FFF;font-size:10px;display:flex;align-items:center;justify-content:center;';
         cell.appendChild(del);
         cell.onclick = () => {
-          const next = loadStickers();
-          next.splice(idx, 1);
-          saveStickers(next);
-          renderStickerGrid(grid);
+          const next = loadStickers(); next.splice(idx, 1); saveStickers(next); renderStickerGrid(grid);
         };
       } else {
         cell.onclick = () => {
@@ -1607,33 +1637,50 @@
     });
   }
 
-  function injectMediaTools() {
-    injectKoreanStyleCSS();
+  function mountIgLayout() {
+    injectIgCSS();
+
+    // 顶栏改造：左对齐头像 + 名字/状态
+    const barCenter = doc.getElementById('sum_fr_bar_profile');
+    if (barCenter && !doc.getElementById('sum_ig_top_av')) {
+      const av = doc.createElement('div');
+      av.id = 'sum_ig_top_av';
+      const metaWrap = doc.createElement('div');
+      metaWrap.className = 'sfr-ig-top-meta';
+      while (barCenter.firstChild) metaWrap.appendChild(barCenter.firstChild);
+      barCenter.appendChild(av);
+      barCenter.appendChild(metaWrap);
+    }
+
+    // 底栏改造：Ins 大药丸
     const tools = doc.querySelector('.sfr-chat-tools');
     const inputBar = doc.querySelector('.sfr-chat-input-bar');
     const foot = doc.querySelector('.sfr-chat-foot');
     const inp = doc.getElementById('sum_fr_chat_inp');
     const sendBtn = doc.getElementById('sum_fr_chat_send');
-    if (!tools || !inputBar || !foot || !inp || !sendBtn || doc.getElementById('sum_fr_plus_btn')) return;
+    if (!tools || !inputBar || !foot || !inp || !sendBtn || doc.getElementById('sum_ig_pill')) return;
 
-    // 把发送按钮文字换成极简 SVG 向上箭头
+    // 清理旧补丁残留的重复按钮
+    tools.querySelectorAll('#sum_fr_emoji_btn, #sum_fr_img_btn').forEach(el => el.remove());
+
+    inp.placeholder = 'Message...';
     sendBtn.innerHTML = SVG.send;
 
     // URL 表情包面板
     const panel = doc.createElement('div');
     panel.id = 'sum_fr_emoji_panel';
-    panel.style.cssText = 'display:none;flex-direction:column;gap:8px;padding:10px;margin-bottom:8px;background:#F9FAFB;border:1px solid #F2F4F6;border-radius:16px;';
+    panel.style.cssText = 'display:none;flex-direction:column;gap:8px;padding:10px;margin-bottom:8px;background:#F7F8FA;border-radius:16px;';
     panel.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:11.5px;font-weight:600;color:#333D4B;">自定义表情包 (URL)</span>
+        <span style="font-size:11.5px;font-weight:600;color:#262626;">表情包 (URL)</span>
         <div style="display:flex;gap:6px;">
-          <button id="sum_st_add_btn" style="background:#191F28;color:#FFF;border:none;border-radius:8px;padding:4px 9px;font-size:11px;cursor:pointer;">+ 添加URL</button>
-          <button id="sum_st_mgr_btn" style="background:#FFF;color:#4E5968;border:1px solid #E5E8EB;border-radius:8px;padding:4px 9px;font-size:11px;cursor:pointer;">管理</button>
+          <button id="sum_st_add_btn" style="background:#262626;color:#FFF;border:none;border-radius:8px;padding:4px 9px;font-size:11px;cursor:pointer;">+ 添加URL</button>
+          <button id="sum_st_mgr_btn" style="background:#FFF;color:#52525B;border:1px solid #E5E7EB;border-radius:8px;padding:4px 9px;font-size:11px;cursor:pointer;">管理</button>
         </div>
       </div>
       <div id="sum_st_add_box" style="display:none;flex-direction:column;gap:6px;">
-        <textarea id="sum_st_url_inp" rows="2" placeholder="粘贴表情包图片链接 (https://...)，支持多条换行" style="width:100%;border:1px solid #E5E8EB;border-radius:10px;padding:7px 9px;font-size:11.5px;outline:none;background:#FFF;color:#191F28;box-sizing:border-box;"></textarea>
-        <button id="sum_st_save_btn" style="background:#191F28;color:#FFF;border:none;border-radius:10px;padding:7px 0;font-size:11.5px;font-weight:500;cursor:pointer;">保存到表情包</button>
+        <textarea id="sum_st_url_inp" rows="2" placeholder="粘贴表情包图片链接 (https://...)，支持多条换行" style="width:100%;border:1px solid #E5E7EB;border-radius:10px;padding:7px 9px;font-size:11.5px;outline:none;background:#FFF;color:#111827;box-sizing:border-box;"></textarea>
+        <button id="sum_st_save_btn" style="background:#262626;color:#FFF;border:none;border-radius:10px;padding:7px 0;font-size:11.5px;font-weight:500;cursor:pointer;">保存</button>
       </div>
       <div id="sum_st_grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:155px;overflow-y:auto;"></div>
     `;
@@ -1643,86 +1690,75 @@
     const addBox = panel.querySelector('#sum_st_add_box');
     const urlInp = panel.querySelector('#sum_st_url_inp');
     const mgrBtn = panel.querySelector('#sum_st_mgr_btn');
-
     panel.querySelector('#sum_st_add_btn').onclick = () => {
       addBox.style.display = addBox.style.display === 'none' ? 'flex' : 'none';
       if (addBox.style.display === 'flex') urlInp.focus();
     };
     panel.querySelector('#sum_st_save_btn').onclick = () => {
-      const raw = (urlInp.value || '').trim();
-      if (!raw) return;
+      const raw = (urlInp.value || '').trim(); if (!raw) return;
       const urls = raw.split(/[\n,\s]+/).map(s => s.trim()).filter(u => /^https?:\/\//i.test(u));
       if (!urls.length) return win.alert('请输入以 http:// 或 https:// 开头的图片链接');
       saveStickers(Array.from(new Set([...urls, ...loadStickers()])));
-      urlInp.value = '';
-      addBox.style.display = 'none';
-      manageMode = false;
-      mgrBtn.textContent = '管理';
+      urlInp.value = ''; addBox.style.display = 'none'; manageMode = false; mgrBtn.textContent = '管理';
       renderStickerGrid(grid);
     };
-    mgrBtn.onclick = () => {
-      manageMode = !manageMode;
-      mgrBtn.textContent = manageMode ? '完成' : '管理';
-      renderStickerGrid(grid);
-    };
+    mgrBtn.onclick = () => { manageMode = !manageMode; mgrBtn.textContent = manageMode ? '完成' : '管理'; renderStickerGrid(grid); };
 
-    // 相册高清发图按钮（放进 + 号抽屉里，带 SVG 图标）
+    // 隐藏相册选图控件
     const fileInp = doc.createElement('input');
-    fileInp.type = 'file';
-    fileInp.accept = 'image/*';
-    fileInp.style.display = 'none';
+    fileInp.type = 'file'; fileInp.accept = 'image/*'; fileInp.style.display = 'none';
     fileInp.onchange = (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      compressImgHD(f, (dataUrl) => {
-        sendImgCode(dataUrl);
-        tools.classList.remove('open');
-      });
+      const f = e.target.files?.[0]; if (!f) return;
+      compressImgHD(f, (dataUrl) => sendImgCode(dataUrl));
       fileInp.value = '';
     };
     foot.appendChild(fileInp);
 
+    // 组装 Ins 大药丸
+    const pill = doc.createElement('div');
+    pill.id = 'sum_ig_pill';
+    pill.className = 'sfr-ig-pill';
+
+    const camBtn = doc.createElement('button');
+    camBtn.className = 'sfr-ig-cam';
+    camBtn.innerHTML = SVG.cam;
+    camBtn.onclick = () => fileInp.click();
+
     const imgBtn = doc.createElement('button');
-    imgBtn.id = 'sum_fr_img_btn';
-    imgBtn.className = 'sfr-mini-pill';
-    imgBtn.innerHTML = `${SVG.image}<span>图片</span>`;
+    imgBtn.className = 'sfr-ig-icon';
+    imgBtn.innerHTML = SVG.img;
     imgBtn.onclick = () => fileInp.click();
-    tools.appendChild(imgBtn);
 
-    // 左侧：极简 SVG + 号按钮
-    const plusBtn = doc.createElement('button');
-    plusBtn.id = 'sum_fr_plus_btn';
-    plusBtn.className = 'sfr-kr-svg-btn';
-    plusBtn.innerHTML = SVG.plus;
-    plusBtn.onclick = () => {
-      panel.style.display = 'none';
-      tools.classList.toggle('open');
-    };
-
-    // 中间：韩系药丸容器（把输入框 + 极简 SVG 笑脸收在一起）
-    const pillWrap = doc.createElement('div');
-    pillWrap.className = 'sfr-kr-pill-wrap';
-
-    const emBtn = doc.createElement('button');
-    emBtn.id = 'sum_fr_emoji_btn';
-    emBtn.className = 'sfr-kr-svg-btn';
-    emBtn.style.cssText = 'width:30px;height:30px;';
-    emBtn.innerHTML = SVG.smile;
-    emBtn.onclick = () => {
+    const stBtn = doc.createElement('button');
+    stBtn.className = 'sfr-ig-icon';
+    stBtn.innerHTML = SVG.sticker;
+    stBtn.onclick = () => {
       tools.classList.remove('open');
       const open = panel.style.display === 'none';
       panel.style.display = open ? 'flex' : 'none';
       if (open) renderStickerGrid(grid);
     };
 
-    inputBar.insertBefore(plusBtn, inp);
-    inputBar.insertBefore(pillWrap, sendBtn);
-    pillWrap.appendChild(inp);
-    pillWrap.appendChild(emBtn);
+    const plusBtn = doc.createElement('button');
+    plusBtn.className = 'sfr-ig-icon';
+    plusBtn.innerHTML = SVG.plus;
+    plusBtn.onclick = () => {
+      panel.style.display = 'none';
+      tools.classList.toggle('open');
+    };
+
+    inputBar.innerHTML = '';
+    pill.appendChild(camBtn);
+    pill.appendChild(inp);
+    pill.appendChild(imgBtn);
+    pill.appendChild(stBtn);
+    pill.appendChild(plusBtn);
+    pill.appendChild(sendBtn);
+    inputBar.appendChild(pill);
   }
 
   win.setInterval(() => {
-    injectMediaTools();
-    renderImagesInChat();
-  }, 400);
+    mountIgLayout();
+    enhanceChatMessages();
+  }, 300);
 })();
