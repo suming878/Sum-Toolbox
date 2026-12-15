@@ -2131,3 +2131,324 @@
   `;
   doc.head.appendChild(st);
 })();
+// ========== Sum私聊增强补丁 v2.3：长图高清修复 + 引用 / 撤回 / 删除 ==========
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_msg_actions_v23) return;
+  win.__st_sum_msg_actions_v23 = true;
+
+  const K_DEL = 'st_sum_deleted_msgs_v1';
+  let deletedSet = new Set();
+  try { deletedSet = new Set(JSON.parse(win.localStorage.getItem(K_DEL) || '[]')); } catch (e) {}
+  const saveDel = () => { try { win.localStorage.setItem(K_DEL, JSON.stringify(Array.from(deletedSet).slice(-300))); } catch (e) {} };
+
+  let activeReply = null; // { who, text }
+
+  if (!doc.getElementById('sum_msg_act_css_v23')) {
+    const st = doc.createElement('style');
+    st.id = 'sum_msg_act_css_v23';
+    st.textContent = `
+      .sum-reply-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        background: #F4F5F7; border-left: 3px solid #262626; border-radius: 8px;
+        padding: 6px 10px; margin-bottom: 8px; font-size: 11.5px; color: #4B5563;
+      }
+      .sum-reply-quote {
+        font-size: 11px; opacity: .78; padding: 4px 8px; margin-bottom: 5px;
+        border-left: 2.5px solid currentColor; background: rgba(128,128,128,.12);
+        border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .sum-recalled-tip {
+        width: 100%; text-align: center; font-size: 11px; color: #9CA3AF; padding: 4px 0;
+      }
+      #sum_msg_act_pop {
+        position: fixed; inset: 0; z-index: 999999; background: rgba(0,0,0,.32);
+        display: flex; align-items: flex-end; justify-content: center;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      }
+      .sum-act-sheet {
+        width: 100%; background: #FFF; border-radius: 20px 20px 0 0;
+        padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+        display: flex; flex-direction: column; gap: 8px; box-sizing: border-box;
+      }
+      .sum-act-btn {
+        width: 100%; background: #F4F5F7; color: #111827; border: none; border-radius: 12px;
+        padding: 12px 0; font-size: 14px; font-weight: 600; cursor: pointer;
+      }
+      .sum-act-btn.danger { background: #FEF2F2; color: #DC2626; }
+    `;
+    doc.head.appendChild(st);
+  }
+
+  // 1. 竖屏长截图高清压缩（宽 1080 / 高 2400，文字清晰）
+  function compressLongHD(file, cb) {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const sc = Math.min(1080 / img.width, 2400 / img.height, 1);
+        const cv = doc.createElement('canvas');
+        cv.width = Math.round(img.width * sc);
+        cv.height = Math.round(img.height * sc);
+        const ctx = cv.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        cb(cv.toDataURL('image/jpeg', 0.90));
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  }
+
+  function sendRaw(text) {
+    const inp = doc.getElementById('sum_fr_chat_inp');
+    const btn = doc.getElementById('sum_fr_chat_send');
+    if (inp && btn) { inp.value = text; btn.click(); }
+  }
+
+  function renderReplyBar() {
+    const foot = doc.querySelector('.sfr-chat-foot');
+    if (!foot) return;
+    doc.getElementById('sum_reply_preview')?.remove();
+    if (!activeReply) return;
+    const bar = doc.createElement('div');
+    bar.id = 'sum_reply_preview';
+    bar.className = 'sum-reply-bar';
+    bar.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">回复 ${activeReply.who}：${activeReply.text}</span><span id="sum_reply_cancel" style="cursor:pointer;padding:0 4px;font-weight:700;">✕</span>`;
+    foot.insertBefore(bar, foot.firstChild);
+    bar.querySelector('#sum_reply_cancel').onclick = () => { activeReply = null; renderReplyBar(); };
+  }
+
+  function openBubbleMenu(row, isMe, rawTxt, msgKey) {
+    doc.getElementById('sum_msg_act_pop')?.remove();
+    const fname = doc.getElementById('sum_chat_fname')?.textContent || '好友';
+    const showTxt = rawTxt.startsWith('[IMG:') ? '[图片]' : rawTxt.replace(/^\[REPLY:[^\]]+\]\n?/, '').slice(0, 36);
+
+    const ov = doc.createElement('div');
+    ov.id = 'sum_msg_act_pop';
+    ov.innerHTML = `
+      <div class="sum-act-sheet">
+        <div style="font-size:12px;color:#6B7280;text-align:center;padding:2px 8px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${showTxt}</div>
+        <button class="sum-act-btn" id="sum_act_reply">引用回复</button>
+        ${isMe ? `<button class="sum-act-btn" id="sum_act_recall">撤回消息</button>` : ''}
+        <button class="sum-act-btn danger" id="sum_act_del">删除此条消息</button>
+        <button class="sum-act-btn" id="sum_act_cancel" style="background:#FFF;color:#6B7280;">取消</button>
+      </div>
+    `;
+    doc.body.appendChild(ov);
+    ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+    ov.querySelector('#sum_act_cancel').onclick = () => ov.remove();
+
+    ov.querySelector('#sum_act_reply').onclick = () => {
+      activeReply = { who: isMe ? '我' : fname, text: showTxt };
+      renderReplyBar();
+      ov.remove();
+      doc.getElementById('sum_fr_chat_inp')?.focus();
+    };
+
+    const recBtn = ov.querySelector('#sum_act_recall');
+    if (recBtn) {
+      recBtn.onclick = () => {
+        ov.remove();
+        sendRaw(`[RECALL:${msgKey}]`);
+      };
+    }
+
+    ov.querySelector('#sum_act_del').onclick = () => {
+      deletedSet.add(msgKey);
+      saveDel();
+      row.style.display = 'none';
+      ov.remove();
+    };
+  }
+
+  // 2. 拦截发送按钮（附带引用前缀）+ 替换高清相册选图
+  function hookInputAndImages() {
+    const sendBtn = doc.getElementById('sum_fr_chat_send');
+    const inp = doc.getElementById('sum_fr_chat_inp');
+    if (sendBtn && inp && sendBtn.dataset.replyHooked !== '1') {
+      sendBtn.dataset.replyHooked = '1';
+      const wrapReply = () => {
+        if (activeReply && inp.value.trim() && !inp.value.startsWith('[RECALL:')) {
+          const safeWho = activeReply.who.replace(/[|\]]/g, '');
+          const safeTxt = activeReply.text.replace(/[|\]]/g, '');
+          inp.value = `[REPLY:${safeWho}|${safeTxt}]\n${inp.value}`;
+          activeReply = null;
+          renderReplyBar();
+        }
+      };
+      sendBtn.addEventListener('click', wrapReply, true);
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') wrapReply(); }, true);
+    }
+
+    // 接管相册选图，强制走高清长图压缩
+    const fileInp = doc.querySelector('.sfr-chat-foot input[type="file"]');
+    if (fileInp && fileInp.dataset.hdFixed !== '1') {
+      fileInp.dataset.hdFixed = '1';
+      fileInp.onchange = (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        compressLongHD(f, (dataUrl) => sendRaw(`[IMG:${dataUrl}]`));
+        fileInp.value = '';
+      };
+    }
+  }
+
+  // 3. 解析撤回指令、渲染引用块、绑定点击菜单
+  function processBubbles() {
+    const box = doc.getElementById('sum_fr_msg_box');
+    if (!box) return;
+    const rows = Array.from(box.children).filter(el => !el.classList.contains('sfr-chat-empty'));
+    const recalledKeys = new Set();
+
+    // 第一遍：收集所有 [RECALL:key] 指令并隐藏指令本身
+    rows.forEach(row => {
+      const bbl = row.lastElementChild?.firstElementChild;
+      if (!bbl) return;
+      const txt = (bbl.dataset.rawTxt || bbl.textContent || '').trim();
+      if (txt.startsWith('[RECALL:') && txt.endsWith(']')) {
+        recalledKeys.add(txt.slice(8, -1));
+        row.style.display = 'none';
+      }
+    });
+
+    // 第二遍：应用删除、撤回、引用渲染，并绑定点击事件
+    rows.forEach((row, idx) => {
+      const bbl = row.lastElementChild?.firstElementChild;
+      if (!bbl || row.style.display === 'none') return;
+      const isMe = row.style.flexDirection === 'row-reverse';
+      const timeStr = (row.lastElementChild?.querySelector('span')?.textContent || '').slice(0, 5);
+      if (!bbl.dataset.rawTxt) {
+        bbl.dataset.rawTxt = bbl.dataset.sumImgParsed === '1' ? '[IMG:image]' : (bbl.textContent || '').trim();
+      }
+      const raw = bbl.dataset.rawTxt;
+      const msgKey = `${isMe ? '1' : '0'}_${timeStr}_${raw.slice(0, 12)}`;
+
+      if (deletedSet.has(msgKey)) {
+        row.style.display = 'none';
+        return;
+      }
+      if (recalledKeys.has(msgKey)) {
+        if (row.dataset.recalledDone !== '1') {
+          row.dataset.recalledDone = '1';
+          row.innerHTML = `<div class="sum-recalled-tip">${isMe ? '你' : '对方'}撤回了一条消息</div>`;
+        }
+        return;
+      }
+
+      // 渲染引用格式 [REPLY:人|内容]\n正文
+      if (raw.startsWith('[REPLY:') && bbl.dataset.replyRendered !== '1') {
+        const endIdx = raw.indexOf(']');
+        if (endIdx > 7) {
+          const [qWho, qTxt] = raw.slice(7, endIdx).split('|');
+          const bodyTxt = raw.slice(endIdx + 1).replace(/^\n/, '');
+          bbl.dataset.replyRendered = '1';
+          bbl.innerHTML = `<div class="sum-reply-quote"></div><div style="white-space:pre-wrap;word-break:break-word;"></div>`;
+          bbl.querySelector('.sum-reply-quote').textContent = `${qWho || ''}：${qTxt || ''}`;
+          bbl.querySelector('div:last-child').textContent = bodyTxt;
+        }
+      }
+
+      // 点击气泡弹出操作菜单（图片点开是预览，长按或点气泡边缘可操作）
+      if (bbl.dataset.actBound !== '1') {
+        bbl.dataset.actBound = '1';
+        bbl.addEventListener('click', (e) => {
+          if (e.target.tagName === 'IMG' || e.target.tagName === 'BUTTON') return;
+          openBubbleMenu(row, isMe, raw, msgKey);
+        });
+      }
+    });
+  }
+
+  win.setInterval(() => {
+    hookInputAndImages();
+    processBubbles();
+  }, 300);
+})();
+// ========== Sum私聊防闪烁补丁（微任务即时同步渲染，消除 0.3s 闪屏） ==========
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_anti_flicker_v1) return;
+  win.__st_sum_anti_flicker_v1 = true;
+
+  let patching = false;
+
+  function instantFix(box) {
+    if (!box || patching) return;
+    patching = true;
+    try {
+      const rows = Array.from(box.children).filter(el => !el.classList.contains('sfr-chat-empty'));
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const isMe = row.style.flexDirection === 'row-reverse';
+        const prevMe = i > 0 ? rows[i - 1].style.flexDirection === 'row-reverse' : null;
+        const nextMe = i < rows.length - 1 ? rows[i + 1].style.flexDirection === 'row-reverse' : null;
+        const samePrev = prevMe === isMe;
+        const sameNext = nextMe === isMe;
+
+        // 1. 瞬间补齐 Ins 合并气泡类名（不给浏览器画旧样式的机会）
+        row.classList.add('ig-row', isMe ? 'ig-me' : 'ig-them');
+        row.classList.remove('ig-first', 'ig-mid', 'ig-last', 'ig-single', 'ig-hide-av', 'ig-new-group');
+        if (!samePrev) row.classList.add('ig-new-group');
+        if (!samePrev && !sameNext) row.classList.add('ig-single');
+        else if (!samePrev && sameNext) row.classList.add('ig-first', 'ig-hide-av');
+        else if (samePrev && sameNext) row.classList.add('ig-mid', 'ig-hide-av');
+        else row.classList.add('ig-last');
+
+        // 2. 瞬间处理时间戳显示
+        const tEl = row.lastElementChild?.querySelector('span');
+        if (tEl) {
+          const isPending = (tEl.textContent || '').includes('待送达') || (tEl.textContent || '').includes('Pending');
+          tEl.classList.toggle('ig-show-time', isPending && !sameNext);
+        }
+
+        // 3. 瞬间隐藏撤回指令 & 把 [IMG:...] 转成图片，防止闪出代码文字
+        const bbl = row.lastElementChild?.firstElementChild;
+        if (bbl && bbl.dataset.sumImgParsed !== '1' && bbl.children.length === 0) {
+          const txt = (bbl.textContent || '').trim();
+          if (txt.startsWith('[RECALL:') && txt.endsWith(']')) {
+            row.style.display = 'none';
+          } else {
+            const isDataImg = txt.startsWith('[IMG:data:image/') && txt.endsWith(']');
+            const isUrlImg = (txt.startsWith('[IMG:http://') || txt.startsWith('[IMG:https://')) && txt.endsWith(']');
+            if (isDataImg || isUrlImg) {
+              const src = txt.slice(5, -1);
+              bbl.dataset.sumImgParsed = '1';
+              bbl.innerHTML = '';
+              const img = doc.createElement('img');
+              img.src = src;
+              img.style.cssText = isUrlImg
+                ? 'max-width:130px;max-height:130px;border-radius:12px;display:block;object-fit:contain;cursor:pointer;'
+                : 'max-width:205px;max-height:255px;border-radius:14px;display:block;object-fit:cover;cursor:pointer;';
+              img.onclick = () => {
+                doc.getElementById('sum_img_preview_ov')?.remove();
+                const ov = doc.createElement('div');
+                ov.id = 'sum_img_preview_ov';
+                ov.style.cssText = 'position:fixed;inset:0;z-index:9999999;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:10px;';
+                ov.innerHTML = `<img src="${src}" style="max-width:98vw;max-height:92vh;border-radius:8px;object-fit:contain;">`;
+                ov.onclick = () => ov.remove();
+                doc.body.appendChild(ov);
+              };
+              bbl.appendChild(img);
+            }
+          }
+        }
+      }
+    } finally {
+      patching = false;
+    }
+  }
+
+  // 监听消息容器，DOM 一变动立刻在绘制前拦截修好
+  win.setInterval(() => {
+    const box = doc.getElementById('sum_fr_msg_box');
+    if (!box || box.dataset.antiFlickerBound === '1') return;
+    box.dataset.antiFlickerBound = '1';
+    instantFix(box);
+    const mo = new MutationObserver(() => instantFix(box));
+    mo.observe(box, { childList: true });
+  }, 250);
+})();
