@@ -901,3 +901,87 @@
     }
   }, 400);
 })();
+// ========== Sum一起听歌 · 破30秒VIP试听自动换全曲补丁 (v1.0) ==========
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_music_unblock_v1) return;
+  win.__st_sum_music_unblock_v1 = true;
+
+  const triedUrls = new Set();
+
+  async function fetchFullTrackUrl(title, artist) {
+    const kw = encodeURIComponent(`${title} ${artist || ''}`.trim());
+    // 依次尝试多源免费全曲接口（酷我源 / GDStudio多源接口）
+    const searchApis = [
+      {
+        type: 'gd_kw',
+        url: `https://music-api.gdstudio.xyz/api.php?types=search&source=kuwo&name=${kw}&count=5&pages=1`
+      },
+      {
+        type: 'gd_netease',
+        url: `https://music-api.gdstudio.xyz/api.php?types=search&source=netease&name=${kw}&count=3&pages=1`
+      }
+    ];
+
+    for (const item of searchApis) {
+      try {
+        const r = await win.fetch(item.url);
+        if (!r.ok) continue;
+        const list = await r.json();
+        if (!Array.isArray(list) || !list.length) continue;
+
+        const best = list[0];
+        const source = item.type === 'gd_kw' ? 'kuwo' : 'netease';
+        const urlRes = await win.fetch(`https://music-api.gdstudio.xyz/api.php?types=url&source=${source}&id=${best.id}&br=320`);
+        if (!urlRes.ok) continue;
+        const urlData = await urlRes.json();
+        if (urlData && urlData.url && /^https?:\/\//i.test(urlData.url)) {
+          return urlData.url;
+        }
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  function bindAudioUnblock() {
+    const audio = doc.getElementById('st_sum_global_audio');
+    if (!audio || audio.dataset.unblockBound === '1') return;
+    audio.dataset.unblockBound = '1';
+
+    async function tryUpgradeCurrentSong() {
+      const curSrc = audio.src || '';
+      if (!curSrc || triedUrls.has(curSrc)) return;
+
+      const title = (doc.getElementById('smu_song_name')?.textContent || doc.getElementById('smu_lcd_t')?.textContent || '').trim();
+      const rawArtist = (doc.getElementById('smu_lcd_a')?.textContent || '').trim();
+      if (!title || title === '未播放歌曲') return;
+
+      triedUrls.add(curSrc);
+      if (win.toastr) win.toastr.info(`检测到《${title}》为试听/失效片段，正在匹配完整音源...`, '一起听歌');
+
+      const fullUrl = await fetchFullTrackUrl(title, rawArtist);
+      if (fullUrl && fullUrl !== curSrc) {
+        triedUrls.add(fullUrl);
+        const wasPlaying = !audio.paused;
+        audio.src = fullUrl;
+        if (wasPlaying) audio.play().catch(() => {});
+        if (win.toastr) win.toastr.success(`已切换《${title}》完整版音源`, '一起听歌');
+      }
+    }
+
+    // 1. 加载出时长后，若在 4~36 秒之间（典型网易云 30s 试听），自动换完整版
+    audio.addEventListener('loadedmetadata', () => {
+      if (audio.duration > 4 && audio.duration <= 36) {
+        tryUpgradeCurrentSong();
+      }
+    });
+
+    // 2. 若原网易云链接 403 过期报错，也自动重新抓取能播的源
+    audio.addEventListener('error', () => {
+      tryUpgradeCurrentSong();
+    });
+  }
+
+  win.setInterval(bindAudioUnblock, 500);
+})();
