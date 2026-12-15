@@ -403,12 +403,12 @@
     hookToastr();
   }, 500);
 })();
-// Sum-Toolbox UI 补丁 v2.5：全浏览器全屏 + 灵动岛胶囊推送 + 仅最后一条显示时间与「已读」
+// Sum-Toolbox UI 补丁 v2.6：纯白不透明精致头像胶囊推送 + 全屏适配 + 最后一条时间与已读
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_ui_patch_v25) return;
-  win.__st_sum_ui_patch_v25 = true;
+  if (win.__st_sum_ui_patch_v26) return;
+  win.__st_sum_ui_patch_v26 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const myId = (() => { try { return win.localStorage.getItem(K_MY_ID) || ''; } catch (e) { return ''; } })();
@@ -437,9 +437,9 @@
   refreshAvatarCache();
 
   function injectStyle() {
-    if (doc.getElementById('st_sum_ui_patch_css_v25')) return;
+    if (doc.getElementById('st_sum_ui_patch_css_v26')) return;
     const st = doc.createElement('style');
-    st.id = 'st_sum_ui_patch_css_v25';
+    st.id = 'st_sum_ui_patch_css_v26';
     st.textContent = `
       /* 1. 彻底隐藏在线时长悬浮球 */
       #st_sum_online_pill { display: none !important; }
@@ -481,22 +481,22 @@
         margin-top: 4px !important;
       }
 
-      /* 4. iOS 灵动岛风格纯黑不透明胶囊推送 */
+      /* 4. 纯白不透明、精致圆润带头像胶囊推送 */
       #st_sum_ios_banner {
         position: fixed;
-        top: calc(env(safe-area-inset-top, 0px) + 8px);
+        top: calc(env(safe-area-inset-top, 0px) + 10px);
         left: 50%;
-        transform: translateX(-50%) translateY(-140%) scale(0.92);
+        transform: translateX(-50%) translateY(-140%) scale(0.94);
         width: auto;
-        min-width: 196px;
+        min-width: 210px;
         max-width: calc(100% - 36px);
         z-index: 9999999;
-        background: #141416 !important;
-        color: #FFFFFF;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: #FFFFFF !important;
+        color: #111827;
+        border: 1px solid rgba(0, 0, 0, 0.06);
         border-radius: 999px;
         padding: 7px 16px 7px 8px;
-        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24), 0 2px 8px rgba(0, 0, 0, 0.12);
+        box-shadow: 0 10px 28px rgba(17, 24, 39, 0.11), 0 2px 6px rgba(17, 24, 39, 0.05);
         display: flex;
         align-items: center;
         gap: 10px;
@@ -512,26 +512,68 @@
         pointer-events: auto;
       }
       .sum-bn-av {
-        width: 34px; height: 34px; border-radius: 50%;
-        background: #27272A; color: #FFFFFF; overflow: hidden; flex: none;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 13px; font-weight: 700;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: #F3F4F6;
+        color: #374151;
+        overflow: hidden;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        font-weight: 700;
       }
-      .sum-bn-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-      .sum-bn-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
-      .sum-bn-top { display: flex; align-items: center; gap: 8px; }
-      .sum-bn-title { font-size: 12.5px; font-weight: 600; color: #FFFFFF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .sum-bn-time { font-size: 10px; color: rgba(255, 255, 255, 0.45); flex: none; margin-left: auto; }
-      .sum-bn-txt { font-size: 12px; color: rgba(255, 255, 255, 0.78); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+      .sum-bn-av img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .sum-bn-body {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .sum-bn-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .sum-bn-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #111827;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sum-bn-time {
+        font-size: 10px;
+        color: #9CA3AF;
+        flex: none;
+        margin-left: auto;
+      }
+      .sum-bn-txt {
+        font-size: 12px;
+        color: #4B5563;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.35;
+      }
     `;
     doc.head.appendChild(st);
   }
 
   // ========== 轻量云端「已读」回执同步 ==========
   let readClient = null;
-  const readByFriend = new Map(); // fid -> true/false
-  const lastMsgSig = new Map();   // fid -> 最后一条消息签名
-  const lastAckSent = new Map();  // fid -> 上次发送已读的时间
+  const readByFriend = new Map();
+  const lastMsgSig = new Map();
+  const lastAckSent = new Map();
 
   function initReadReceipt() {
     if (!myId || !win.mqtt || readClient) return;
@@ -587,19 +629,12 @@
 
     if (sig !== prevSig) {
       lastMsgSig.set(fid, sig);
-      if (isMe) {
-        // 刚发了新消息，重置为未读
-        readByFriend.set(fid, false);
-      } else {
-        // 看到对方发来的新消息，立刻回传「已读」
-        sendReadAck(fid);
-      }
+      if (isMe) readByFriend.set(fid, false);
+      else sendReadAck(fid);
     } else if (!isMe) {
-      // 停留在对方聊天界面时定期确认已读
       sendReadAck(fid);
     }
 
-    // 渲染最后一条我方消息的「已读」标记
     if (isMe) {
       const rawT = (tEl.dataset.baseTime || tEl.textContent || '').replace(/\s*·\s*已读$/, '');
       if (!tEl.dataset.baseTime || rawT !== tEl.dataset.baseTime) tEl.dataset.baseTime = rawT;
@@ -612,7 +647,7 @@
     }
   }
 
-  // ========== 顶部灵动岛推送横幅 ==========
+  // ========== 顶部纯白胶囊推送 ==========
   function parseNotify(rawTitle, rawMsg) {
     const str = String(rawMsg || '').trim();
     let name = rawTitle === 'Sum群聊' ? '群聊消息' : '新消息';
@@ -663,8 +698,8 @@
   win.sumNotify = (msg) => showTopBanner('Sum好友联机', msg);
 
   function hookToastr() {
-    if (!win.toastr || win.toastr.__sumBannerHookedV25) return;
-    win.toastr.__sumBannerHookedV25 = true;
+    if (!win.toastr || win.toastr.__sumBannerHookedV26) return;
+    win.toastr.__sumBannerHookedV26 = true;
     ['info', 'success'].forEach(fn => {
       const orig = win.toastr[fn];
       if (typeof orig !== 'function') return;
