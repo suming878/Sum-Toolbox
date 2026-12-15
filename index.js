@@ -4,3 +4,4 @@ import './draw-guess.js';
 import './rescue.js';
 import './ui-patch.js';
 import './contacts.js';
+import './group.js';
