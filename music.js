@@ -1,11 +1,11 @@
 // ==========================================================================
-// 【Sum工具箱独立模块：music.js v3.3 · 纯白 iPod + 星星攒取 + 头像框小铺 + 气泡聊天】
+// 【Sum工具箱独立模块：music.js v3.5 · 纯白 iPod + 精致SVG头像框 + 键盘防乱排版 + VIP换源】
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_music_v33) return;
-  win.__st_sum_music_v33 = true;
+  if (win.__st_sum_music_v35) return;
+  win.__st_sum_music_v35 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PLAYLIST = 'st_sum_music_playlist_v3';
@@ -28,14 +28,35 @@
   const loadShop = () => { try { return Object.assign({}, DEFAULT_SHOP, JSON.parse(lsGet(K_SHOP) || '{}')); } catch (e) { return { ...DEFAULT_SHOP }; } };
   const saveShop = s => lsSet(K_SHOP, JSON.stringify(s));
 
+  // 全新精致纯矢量 SVG 头像框（viewBox 80x80，精准贴合 54px 圆形头像外圈）
   const FRAMES = [
-    { id: 'none', name: '无框', price: 0, desc: '极简纯白' },
-    { id: 'pearl', name: '珍珠白光', price: 5, desc: '柔光呼吸环' },
-    { id: 'silver', name: '星芒银环', price: 10, desc: '金属流光环' },
-    { id: 'pink', name: '雾粉甜心', price: 15, desc: '柔粉双层环' },
-    { id: 'aurora', name: '极光幻彩', price: 25, desc: '淡彩渐变环' },
-    { id: 'gold', name: '暗夜黑金', price: 40, desc: '黑金质感环' }
+    { id: 'none', name: '无框', price: 0, svg: '' },
+    {
+      id: 'ribbon', name: '丝带蝴蝶结', price: 5,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#FBCFE8" stroke-width="1.6"/><circle cx="40" cy="40" r="31.5" stroke="#FCE7F3" stroke-width="1" stroke-dasharray="3 3"/><path d="M40 11 C35 6, 27 8, 29 13 C31 16, 37 14, 40 12 Z" fill="#F9A8D4" stroke="#F472B6" stroke-width="1"/><path d="M40 11 C45 6, 53 8, 51 13 C49 16, 43 14, 40 12 Z" fill="#F9A8D4" stroke="#F472B6" stroke-width="1"/><circle cx="40" cy="11.5" r="2.2" fill="#FFFFFF" stroke="#F472B6" stroke-width="1"/><path d="M38.5 13.5 L35 19 M41.5 13.5 L45 19" stroke="#F472B6" stroke-width="1.2" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'bunny', name: '软萌兔耳', price: 10,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#E5E7EB" stroke-width="1.5"/><path d="M27 16 C23 4, 31 2, 34 13" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.5" stroke-linejoin="round"/><path d="M28.5 14.5 C26.5 7, 30.5 6.5, 32 13" fill="#FBCFE8"/><path d="M53 16 C57 4, 49 2, 46 13" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.5" stroke-linejoin="round"/><path d="M51.5 14.5 C53.5 7, 49.5 6.5, 48 13" fill="#FBCFE8"/><circle cx="20" cy="56" r="2" fill="#FBCFE8"/><circle cx="60" cy="56" r="2" fill="#FBCFE8"/></svg>`
+    },
+    {
+      id: 'starlight', name: '星轨银环', price: 15,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#CBD5E1" stroke-width="1.3"/><ellipse cx="40" cy="40" rx="35" ry="13" transform="rotate(-24 40 40)" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2.5" opacity=".75"/><path d="M64 16 L65.4 19.6 L69 21 L65.4 22.4 L64 26 L62.6 22.4 L59 21 L62.6 19.6 Z" fill="#94A3B8"/><path d="M16 56 L17 58.5 L19.5 59.5 L17 60.5 L16 63 L15 60.5 L12.5 59.5 L15 58.5 Z" fill="#CBD5E1"/></svg>`
+    },
+    {
+      id: 'wings', name: '天使羽翼', price: 25,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#E2E8F0" stroke-width="1.4"/><path d="M12 36 C4 32, 3 41, 10 43 C5 45, 6 51, 13 50 C10 53, 12 57, 17 54" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" stroke-linejoin="round"/><path d="M68 36 C76 32, 77 41, 70 43 C75 45, 74 51, 67 50 C70 53, 68 57, 63 54" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="40" cy="7.5" rx="9" ry="2.5" stroke="#FCD34D" stroke-width="1.4"/></svg>`
+    },
+    {
+      id: 'crown', name: '珍珠皇冠', price: 40,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#E5C07B" stroke-width="1.4"/><circle cx="40" cy="40" r="32" stroke="#F3E5AB" stroke-width="1" stroke-dasharray="1.5 4.5" stroke-linecap="round"/><path d="M31 13 L33 6 L37.5 10 L40 4.5 L42.5 10 L47 6 L49 13 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2" stroke-linejoin="round"/><circle cx="40" cy="4" r="1.4" fill="#FFFFFF" stroke="#D97706" stroke-width="1"/><circle cx="33" cy="5.5" r="1.1" fill="#FFFFFF" stroke="#D97706" stroke-width="1"/><circle cx="47" cy="5.5" r="1.1" fill="#FFFFFF" stroke="#D97706" stroke-width="1"/></svg>`
+    }
   ];
+
+  function getFrameSvg(id) {
+    const f = FRAMES.find(x => x.id === id);
+    return f ? f.svg : '';
+  }
 
   let myProfile = { name: lsGet('st_sum_friend_myname_v1') || '我', avatar: '' };
   let friendsCache = [];
@@ -93,19 +114,98 @@
   }
 
   let client = null, curRoom = '', partner = null, isRemote = false, loopOne = false, liked = false;
-  let curTrack = { title: '未播放歌曲', artist: '点右下角导入网易云歌单', cover: '', url: '' };
+  let curTrack = { title: '未播放歌曲', artist: '点右下角导入网易云歌单', cover: '', url: '', swapped: false };
   let myBubbleTimer = null, partnerBubbleTimer = null, lastChatStarTs = 0, listenTick = 0;
+  let swapBadgeText = '换源', isSwapping = false;
+  const swappedTrackKeys = new Set();
+
+  // ========== VIP 30秒试听自动换源 ==========
+  async function searchFullAudioUrl(title, artist) {
+    const cleanTitle = String(title || '').replace(/\s*[\(（\[【].*?[\)）\]】]/g, '').trim();
+    const cleanArtist = String(artist || '').split(/[/,&、]/)[0].trim();
+    const kw = encodeURIComponent(`${cleanTitle} ${cleanArtist}`.trim());
+
+    for (const src of ['kuwo', 'joox']) {
+      try {
+        const sr = await win.fetch(`https://music-api.gdstudio.xyz/api.php?types=search&source=${src}&name=${kw}&count=3&pages=1`);
+        if (!sr.ok) continue;
+        const arr = await sr.json();
+        if (!Array.isArray(arr) || !arr.length) continue;
+        for (const item of arr) {
+          const sid = item.id || item.url_id;
+          if (!sid) continue;
+          const ur = await win.fetch(`https://music-api.gdstudio.xyz/api.php?types=url&source=${src}&id=${encodeURIComponent(sid)}&br=320`);
+          if (!ur.ok) continue;
+          const uj = await ur.json();
+          if (uj && uj.url && /^https?:\/\//i.test(uj.url)) return uj.url;
+        }
+      } catch (e) {}
+    }
+
+    const metings = [
+      `https://api.i-meto.com/meting/api?server=kugou&type=search&id=${kw}`,
+      `https://api.injahow.cn/meting/?server=tencent&type=search&id=${kw}`
+    ];
+    for (const api of metings) {
+      try {
+        const r = await win.fetch(api);
+        if (!r.ok) continue;
+        const arr = await r.json();
+        if (Array.isArray(arr) && arr.length && arr[0].url) return arr[0].url;
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  async function trySwapSource(force = false) {
+    if (!curTrack || !curTrack.title || !curTrack.url || isSwapping) return;
+    const key = `${curTrack.title}_${curTrack.artist}`;
+    if (!force && (curTrack.swapped || swappedTrackKeys.has(key))) return;
+
+    isSwapping = true;
+    swappedTrackKeys.add(key);
+    swapBadgeText = '换源中...';
+    updateUI();
+
+    const newUrl = await searchFullAudioUrl(curTrack.title, curTrack.artist);
+    isSwapping = false;
+
+    if (newUrl && newUrl !== curTrack.url) {
+      const oldUrl = curTrack.url;
+      curTrack.url = newUrl;
+      curTrack.swapped = true;
+      swapBadgeText = '完整源';
+
+      const list = loadList();
+      const idx = list.findIndex(x => x.url === oldUrl || (x.title === curTrack.title && x.artist === curTrack.artist));
+      if (idx >= 0) { list[idx].url = newUrl; list[idx].swapped = true; saveList(list); }
+
+      const resumeTime = audio.currentTime || 0;
+      audio.src = newUrl;
+      audio.play().then(() => {
+        if (resumeTime > 1 && resumeTime < 25) { try { audio.currentTime = resumeTime; } catch (e) {} }
+        broadcastState('play');
+      }).catch(() => {});
+    } else {
+      swapBadgeText = '试听';
+    }
+    updateUI();
+  }
+
+  audio.addEventListener('loadedmetadata', () => {
+    if (audio.duration > 0 && audio.duration < 48 && !curTrack.swapped) trySwapSource(false);
+    else if (audio.duration >= 48) { swapBadgeText = curTrack.swapped ? '完整源' : '完整'; updateUI(); }
+  });
+  audio.addEventListener('error', () => {
+    if (curTrack && curTrack.title && !curTrack.swapped) trySwapSource(false);
+  });
 
   function addStars(n = 1) {
     const shop = loadShop();
     shop.stars = (shop.stars || 0) + n;
     saveShop(shop);
     const pill = doc.getElementById('smu_star_pill');
-    if (pill) {
-      pill.classList.remove('bump');
-      void pill.offsetWidth;
-      pill.classList.add('bump');
-    }
+    if (pill) { pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump'); }
     updateUI();
   }
 
@@ -126,7 +226,7 @@
     if (client) return;
     loadMQTT(() => {
       client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-        clientId: `sum_mu33_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+        clientId: `sum_mu35_${myId}_${Math.random().toString(16).slice(2, 6)}`,
         clean: true, keepalive: 30, reconnectPeriod: 3000
       });
       client.on('connect', () => {
@@ -164,7 +264,8 @@
     isRemote = true;
     try {
       if (d.url && d.url !== curTrack.url) {
-        curTrack = { title: d.title || '好友分享的音乐', artist: d.artist || '未知歌手', cover: d.cover || '', url: d.url };
+        curTrack = { title: d.title || '好友分享的音乐', artist: d.artist || '未知歌手', cover: d.cover || '', url: d.url, swapped: false };
+        swapBadgeText = '换源';
         audio.src = d.url;
       }
       if (typeof d.time === 'number' && Math.abs((audio.currentTime || 0) - d.time) > 1.8) audio.currentTime = d.time;
@@ -219,19 +320,13 @@
     if (!clean) return;
     showAvatarBubble('me', clean);
 
-    // 发气泡耳语攒星星（每 10 秒最多 +1）
     const now = Date.now();
-    if (now - lastChatStarTs > 10000) {
-      lastChatStarTs = now;
-      addStars(1);
-    }
+    if (now - lastChatStarTs > 10000) { lastChatStarTs = now; addStars(1); }
 
     if (!partner) return;
     if (!partner.isChar) {
       if (client && client.connected && curRoom) {
-        try {
-          client.publish(`${TOPIC_PRE}${curRoom}`, JSON.stringify({ from: myId, action: 'bubble', text: clean, ts: now }), { qos: 0 });
-        } catch (e) {}
+        try { client.publish(`${TOPIC_PRE}${curRoom}`, JSON.stringify({ from: myId, action: 'bubble', text: clean, ts: now }), { qos: 0 }); } catch (e) {}
       }
       return;
     }
@@ -258,7 +353,6 @@
     playTrack(list[(idx + 1) % list.length]);
   });
 
-  // 累计听歌时长 & 每满 60 秒 +1 颗星星
   win.setInterval(() => {
     if (!audio.paused && partner && partner.id) {
       const stats = loadStats();
@@ -266,12 +360,8 @@
       stats[partner.id].sec += 1;
       saveStats(stats);
       listenTick += 1;
-      if (listenTick >= 60) {
-        listenTick = 0;
-        addStars(1);
-      } else {
-        updateUI();
-      }
+      if (listenTick >= 60) { listenTick = 0; addStars(1); }
+      else updateUI();
     }
   }, 1000);
 
@@ -285,14 +375,16 @@
   }
 
   function injectCSS() {
-    if (doc.getElementById('sum_music_v33_css')) return;
+    if (doc.getElementById('sum_music_v35_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_music_v33_css';
+    st.id = 'sum_music_v35_css';
     st.textContent = `
       @keyframes smuBump { 0%{transform:scale(1)} 40%{transform:scale(1.18)} 100%{transform:scale(1)} }
-      @keyframes smuPearl { 0%,100%{box-shadow:0 0 0 3px rgba(255,255,255,.9),0 0 14px rgba(156,163,175,.45)} 50%{box-shadow:0 0 0 5px rgba(255,255,255,1),0 0 22px rgba(107,114,128,.6)} }
+      /* 锁定主屏高度为 100lvh，手机软键盘弹出时绝不挤压页面排版 */
       #sum_music_full {
-        position: fixed; inset: 0; z-index: 999998; background: #F9FAFC;
+        position: fixed; top: 0; left: 0; right: 0;
+        height: 100vh; height: 100lvh;
+        z-index: 999998; background: #F9FAFC;
         display: flex; flex-direction: column; justify-content: space-between;
         padding: calc(env(safe-area-inset-top, 0px) + 10px) 22px calc(env(safe-area-inset-bottom, 0px) + 14px);
         font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
@@ -307,28 +399,19 @@
       }
       .smu-star-pill.bump { animation: smuBump 0.35s ease; }
 
-      .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; margin-top: -6px; position: relative; z-index: 5; }
-      .smu-av-pair { display: flex; align-items: flex-start; justify-content: center; gap: 22px; }
+      .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; margin-top: -2px; position: relative; z-index: 5; }
+      .smu-av-pair { display: flex; align-items: flex-start; justify-content: center; gap: 26px; }
       .smu-av-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
 
-      /* 头像框外层容器 */
-      .smu-av-frame {
-        width: 60px; height: 60px; border-radius: 50%; padding: 3px;
-        display: flex; align-items: center; justify-content: center;
-        box-sizing: border-box; position: relative; transition: all 0.25s ease;
-      }
-      .smu-av-frame.frame-none { padding: 0; background: transparent; }
-      .smu-av-frame.frame-pearl { background: #FFFFFF; animation: smuPearl 2.8s ease-in-out infinite; }
-      .smu-av-frame.frame-silver { background: linear-gradient(135deg, #E5E7EB 0%, #9CA3AF 50%, #F3F4F6 100%); box-shadow: 0 4px 14px rgba(107,114,128,.25); }
-      .smu-av-frame.frame-pink { background: linear-gradient(135deg, #FBCFE8 0%, #F472B6 50%, #FCE7F3 100%); box-shadow: 0 4px 14px rgba(244,114,182,.28); }
-      .smu-av-frame.frame-aurora { background: linear-gradient(135deg, #C4B5FD 0%, #93C5FD 50%, #F9A8D4 100%); box-shadow: 0 4px 16px rgba(147,197,253,.35); }
-      .smu-av-frame.frame-gold { background: linear-gradient(135deg, #18181B 0%, #D4AF37 52%, #27272A 100%); box-shadow: 0 4px 14px rgba(24,24,27,.28); }
-
+      /* 精致 SVG 头像框外层 */
+      .smu-av-box { position: relative; width: 54px; height: 54px; overflow: visible; cursor: pointer; }
+      .smu-av-deco { position: absolute; inset: -13px; pointer-events: none; z-index: 3; }
+      .smu-av-deco svg { width: 100%; height: 100%; display: block; overflow: visible; }
       .smu-av {
         width: 54px; height: 54px; border-radius: 50%; background: #F3F4F6;
         border: 2px solid #FFF; overflow: hidden; display: flex; align-items: center; justify-content: center;
-        font-size: 17px; font-weight: 700; color: #6B7280; box-shadow: 0 4px 14px rgba(17,24,39,.07); cursor: pointer;
-        box-sizing: border-box;
+        font-size: 17px; font-weight: 700; color: #6B7280; box-shadow: 0 4px 14px rgba(17,24,39,.07);
+        box-sizing: border-box; position: relative; z-index: 1;
       }
       .smu-av.dashed { border: 1.6px dashed #D1D5DB; box-shadow: none; background: #FFF; }
       .smu-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -357,7 +440,7 @@
         border: 1px solid #E5E7EB;
         box-shadow: 0 22px 44px rgba(17, 24, 39, 0.11), inset 0 2px 3px #FFFFFF, inset 0 -3px 6px rgba(0, 0, 0, 0.04);
         padding: 15px 14px 18px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-        box-sizing: border-box;
+        box-sizing: border-box; flex: none;
       }
       .smu-lcd {
         width: 100%; height: 122px; border-radius: 7px; background: #FFFFFF;
@@ -408,20 +491,29 @@
       }
 
       .smu-bottom { flex: none; display: flex; flex-direction: column; gap: 12px; }
-      .smu-chat-bar {
-        display: none; align-items: center; gap: 8px; background: #FFFFFF;
-        border: 1px solid #ECEEF2; border-radius: 99px; padding: 4px 5px 4px 14px;
-        box-shadow: 0 4px 14px rgba(17,24,39,.05);
+
+      /* 独立悬浮气泡输入条（随软键盘自动浮起，绝不挤乱主界面） */
+      #smu_chat_float {
+        position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+        z-index: 999999; display: none; align-items: center; gap: 8px;
+        background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 99px;
+        padding: 5px 6px 5px 15px;
+        box-shadow: 0 12px 30px rgba(17, 24, 39, 0.14);
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
       }
-      .smu-chat-bar.open { display: flex; }
-      .smu-chat-bar input { flex: 1; border: none; background: transparent; font-size: 13px; color: #111827; outline: none; min-width: 0; }
-      .smu-chat-bar button { width: 30px; height: 30px; border-radius: 50%; border: none; background: #18181B; color: #FFF; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+      #smu_chat_float.open { display: flex; }
+      #smu_chat_float input { flex: 1; border: none; background: transparent; font-size: 13.5px; color: #111827; outline: none; min-width: 0; }
+      #smu_chat_float .smu-send-btn { width: 32px; height: 32px; border-radius: 50%; border: none; background: #18181B; color: #FFF; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+      #smu_chat_float .smu-cancel-btn { background: #F3F4F6; color: #6B7280; border: none; border-radius: 99px; padding: 6px 10px; font-size: 11.5px; cursor: pointer; flex: none; }
 
       .smu-info-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .smu-info-l { min-width: 0; flex: 1; }
       .smu-title-line { display: flex; align-items: center; gap: 6px; }
       .smu-song-name { font-size: 18px; font-weight: 700; color: #1F2937; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .smu-vip-tag { font-size: 9.5px; font-weight: 700; color: #9CA3AF; background: #ECEEF2; padding: 1.5px 5px; border-radius: 4px; flex: none; }
+      .smu-swap-tag {
+        font-size: 9.5px; font-weight: 700; color: #6B7280; background: #ECEEF2;
+        border: none; padding: 2px 6px; border-radius: 5px; flex: none; cursor: pointer;
+      }
       .smu-artist { font-size: 13px; color: #6B7280; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .smu-info-r { display: flex; align-items: center; gap: 12px; flex: none; }
       .smu-chat-fab { width: 38px; height: 38px; border-radius: 50%; background: #ECEEF2; color: #4B5563; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -461,8 +553,8 @@
       .smu-tab-btn.active { background: #FFFFFF; color: #111827; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
       .smu-shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
       .smu-shop-card {
-        background: #F7F8FA; border: 1.5px solid transparent; border-radius: 14px;
-        padding: 12px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 7px; cursor: pointer;
+        background: #F7F8FA; border: 1.5px solid transparent; border-radius: 16px;
+        padding: 16px 6px 11px; display: flex; flex-direction: column; align-items: center; gap: 9px; cursor: pointer;
       }
       .smu-shop-card.equipped { border-color: #18181B; background: #FFFFFF; }
       #sum_mu_inv_banner {
@@ -475,7 +567,6 @@
     doc.head.appendChild(st);
   }
 
-  // 星星小铺（每日签到 + 兑换/佩戴头像框）
   function openStarShop() {
     doc.getElementById('sum_mu_shop_ov')?.remove();
     const ov = doc.createElement('div'); ov.id = 'sum_mu_shop_ov'; ov.className = 'smu-sheet-ov';
@@ -506,12 +597,8 @@
       ov.querySelector('#smu_sh_close').onclick = () => ov.remove();
       ov.querySelector('#smu_sh_checkin').onclick = () => {
         if (checked) return;
-        const s = loadShop();
-        s.stars = (s.stars || 0) + 5;
-        s.lastCheckin = today;
-        saveShop(s);
-        renderShop();
-        updateUI();
+        const s = loadShop(); s.stars = (s.stars || 0) + 5; s.lastCheckin = today;
+        saveShop(s); renderShop(); updateUI();
       };
 
       const grid = ov.querySelector('#smu_sh_grid');
@@ -521,29 +608,18 @@
         const card = doc.createElement('div');
         card.className = `smu-shop-card ${eq ? 'equipped' : ''}`;
         card.innerHTML = `
-          <div class="smu-av-frame frame-${fr.id}" style="width:52px;height:52px;">
-            <div class="smu-av" style="width:46px;height:46px;font-size:14px;">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : (myProfile.name || '我').slice(0, 1)}</div>
+          <div class="smu-av-box" style="width:48px;height:48px;">
+            <div class="smu-av" style="width:48px;height:48px;font-size:14px;">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : (myProfile.name || '我').slice(0, 1)}</div>
+            <div class="smu-av-deco" style="inset:-11px;">${fr.svg}</div>
           </div>
-          <div style="font-size:12px;font-weight:700;color:#111827;">${fr.name}</div>
+          <div style="font-size:12px;font-weight:700;color:#111827;margin-top:2px;">${fr.name}</div>
           <div style="font-size:10.5px;font-weight:600;color:${eq ? '#10B981' : (owned ? '#6B7280' : '#D97706')};">${eq ? '已佩戴' : (owned ? '点击佩戴' : `${fr.price} 星星兑换`)}</div>
         `;
         card.onclick = () => {
           const s = loadShop();
-          if (s.owned.includes(fr.id)) {
-            s.equipped = fr.id;
-            saveShop(s);
-            renderShop();
-            updateUI();
-          } else if (s.stars >= fr.price) {
-            s.stars -= fr.price;
-            s.owned.push(fr.id);
-            s.equipped = fr.id;
-            saveShop(s);
-            renderShop();
-            updateUI();
-          } else {
-            win.alert(`星星还差 ${fr.price - s.stars} 颗，一起听歌或发气泡就能攒星星哦`);
-          }
+          if (s.owned.includes(fr.id)) { s.equipped = fr.id; saveShop(s); renderShop(); updateUI(); }
+          else if (s.stars >= fr.price) { s.stars -= fr.price; s.owned.push(fr.id); s.equipped = fr.id; saveShop(s); renderShop(); updateUI(); }
+          else { win.alert(`星星还差 ${fr.price - s.stars} 颗`); }
         };
         grid.appendChild(card);
       });
@@ -686,11 +762,12 @@
             title: s.name || s.title || '未知歌曲',
             artist: s.artist || s.author || '未知歌手',
             cover: s.pic || s.cover || '',
-            url: s.url || ''
+            url: s.url || '',
+            swapped: false
           })).filter(x => x.url);
           if (imported.length) {
             saveList(imported);
-            statusEl.textContent = `导入成功！共 ${imported.length} 首（VIP 曲目仅试听）`;
+            statusEl.textContent = `导入成功！共 ${imported.length} 首（遇到 VIP 试听将自动换源）`;
             playTrack(imported[0]);
             onDone && onDone();
             return;
@@ -710,7 +787,6 @@
           <span style="font-size:15.5px;font-weight:700;color:#111827;">歌单与网易云导入</span>
           <button id="smu_pl_c" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">完成</button>
         </div>
-
         <div style="background:#F7F8FA;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:7px;">
           <div style="font-size:12px;font-weight:700;color:#111827;">导入网易云「我喜欢的音乐」/ 歌单</div>
           <input id="smu_wy_inp" placeholder="粘贴网易云歌单链接、歌单ID 或 用户UID" style="background:#FFF;border:1px solid #E5E7EB;border-radius:10px;padding:8px 10px;font-size:12px;outline:none;">
@@ -718,9 +794,8 @@
             <button id="smu_wy_btn_pl" style="flex:1;background:#18181B;color:#FFF;border:none;border-radius:10px;padding:7px 0;font-size:12px;font-weight:600;cursor:pointer;">按歌单链接/ID导入</button>
             <button id="smu_wy_btn_uid" style="flex:1;background:#FFFFFF;color:#111827;border:1px solid #E5E7EB;border-radius:10px;padding:7px 0;font-size:12px;font-weight:600;cursor:pointer;">按用户 UID 导入</button>
           </div>
-          <div id="smu_wy_st" style="font-size:11px;color:#6B7280;">提示：歌单需设为公开；纯前端无后端登录，VIP 曲目仅播放试听片段</div>
+          <div id="smu_wy_st" style="font-size:11px;color:#6B7280;">已开启自动换源：播放到 30 秒 VIP 试听时自动搜索完整版</div>
         </div>
-
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span style="font-size:12.5px;font-weight:700;color:#374151;">当前歌单</span>
           <button id="smu_add_t" style="background:#F3F4F6;color:#111827;border:none;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">+ 手动加直链</button>
@@ -743,19 +818,14 @@
       const box = ov.querySelector('#smu_pl_list');
       const list = loadList();
       box.innerHTML = '';
-      if (!list.length) {
-        box.innerHTML = '<div style="text-align:center;color:#9CA3AF;font-size:12px;padding:18px 0;">暂无歌曲，上方可一键导入网易云歌单</div>';
-        return;
-      }
+      if (!list.length) { box.innerHTML = '<div style="text-align:center;color:#9CA3AF;font-size:12px;padding:18px 0;">暂无歌曲，上方可一键导入网易云歌单</div>'; return; }
       list.forEach((it, idx) => {
         const active = curTrack.url === it.url;
         const row = doc.createElement('div');
         row.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:9px 11px;border-radius:11px;background:${active ? '#18181B' : '#F7F8FA'};color:${active ? '#FFF' : '#111827'};cursor:pointer;gap:8px;`;
         row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.title}</div><div style="font-size:10.5px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.artist || ''}</div></div><span class="mu-del" style="font-size:12px;opacity:.6;padding:2px 6px;">×</span>`;
         row.onclick = e => {
-          if (e.target.classList.contains('mu-del')) {
-            const next = loadList(); next.splice(idx, 1); saveList(next); renderList(); return;
-          }
+          if (e.target.classList.contains('mu-del')) { const next = loadList(); next.splice(idx, 1); saveList(next); renderList(); return; }
           playTrack(it); renderList();
         };
         box.appendChild(row);
@@ -769,7 +839,7 @@
       const title = (ov.querySelector('#smu_in_name').value || '').trim() || '未命名歌曲';
       const url = (ov.querySelector('#smu_in_url').value || '').trim();
       if (!/^https?:\/\//i.test(url)) return win.alert('请输入 http/https 音频直链');
-      const list = loadList(); list.unshift({ title, artist: '本地直链', cover: '', url }); saveList(list);
+      const list = loadList(); list.unshift({ title, artist: '本地直链', cover: '', url, swapped: true }); saveList(list);
       ov.querySelector('#smu_in_name').value = ''; ov.querySelector('#smu_in_url').value = '';
       addBox.style.display = 'none';
       playTrack(list[0]); renderList();
@@ -778,7 +848,8 @@
 
   function playTrack(track) {
     if (!track || !track.url) return;
-    curTrack = track;
+    curTrack = { ...track };
+    swapBadgeText = track.swapped ? '完整源' : '换源';
     audio.src = track.url;
     audio.play().then(() => broadcastState('play')).catch(() => {});
     updateUI();
@@ -794,8 +865,8 @@
     root.querySelector('#smu_star_cnt').textContent = String(shop.stars || 0);
     root.querySelector('#smu_dur_txt').textContent = partner ? fmtDur(st.sec) : '点右侧头像选好友或 Char 一起听';
 
-    const myFrame = root.querySelector('#smu_my_frame');
-    if (myFrame) myFrame.className = `smu-av-frame frame-${shop.equipped || 'none'}`;
+    const decoEl = root.querySelector('#smu_my_deco');
+    if (decoEl) decoEl.innerHTML = getFrameSvg(shop.equipped || 'none');
 
     const pAv = root.querySelector('#smu_p_av');
     if (partner) {
@@ -809,6 +880,7 @@
     root.querySelector('#smu_lcd_t').textContent = curTrack.title;
     root.querySelector('#smu_lcd_a').textContent = curTrack.artist || '';
     root.querySelector('#smu_song_name').textContent = curTrack.title;
+    root.querySelector('#smu_swap_btn').textContent = swapBadgeText;
     root.querySelector('#smu_artist_name').textContent = `${curTrack.artist || '未知歌手'} >`;
 
     const covEl = root.querySelector('#smu_lcd_cov');
@@ -831,11 +903,27 @@
   audio.addEventListener('play', updateUI);
   audio.addEventListener('pause', updateUI);
 
+  // 动态适配软键盘高度，让悬浮输入条稳稳贴在键盘上方
+  function syncFloatChatPos() {
+    const bar = doc.getElementById('smu_chat_float');
+    if (!bar || !bar.classList.contains('open')) return;
+    if (win.visualViewport) {
+      const kbH = Math.max(0, win.innerHeight - win.visualViewport.height - win.visualViewport.offsetTop);
+      bar.style.bottom = kbH > 40 ? `${kbH + 10}px` : 'calc(env(safe-area-inset-bottom, 0px) + 14px)';
+    }
+  }
+  if (win.visualViewport) {
+    win.visualViewport.addEventListener('resize', syncFloatChatPos);
+    win.visualViewport.addEventListener('scroll', syncFloatChatPos);
+  }
+
   function openMusicFull(targetPartner = null) {
     injectCSS();
     syncFromIDB(() => {
       if (targetPartner && (!partner || partner.id !== targetPartner.id)) bindPartner(targetPartner, false);
       doc.getElementById('sum_music_full')?.remove();
+      doc.getElementById('smu_chat_float')?.remove();
+
       const root = doc.createElement('div');
       root.id = 'sum_music_full';
       root.innerHTML = `
@@ -850,13 +938,14 @@
         <div class="smu-head-av">
           <div class="smu-av-pair">
             <div class="smu-av-slot">
-              <div id="smu_my_frame" class="smu-av-frame frame-none">
+              <div id="smu_my_box" class="smu-av-box">
                 <div class="smu-av">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : `<span>${(myProfile.name || '我').slice(0, 1)}</span>`}</div>
+                <div id="smu_my_deco" class="smu-av-deco"></div>
               </div>
               <div id="smu_my_bbl" class="smu-bbl"></div>
             </div>
             <div class="smu-av-slot">
-              <div class="smu-av-frame frame-none">
+              <div class="smu-av-box">
                 <div id="smu_p_av" class="smu-av dashed">${SVG.plus}</div>
               </div>
               <div id="smu_p_bbl" class="smu-bbl"></div>
@@ -894,14 +983,12 @@
         </div>
 
         <div class="smu-bottom">
-          <div id="smu_chat_bar" class="smu-chat-bar">
-            <input id="smu_chat_inp" placeholder="发一句气泡耳语..." autocomplete="off">
-            <button id="smu_chat_send" type="button">${SVG.send}</button>
-          </div>
-
           <div class="smu-info-row">
             <div class="smu-info-l">
-              <div class="smu-title-line"><span id="smu_song_name" class="smu-song-name">${curTrack.title}</span><span class="smu-vip-tag">VIP</span></div>
+              <div class="smu-title-line">
+                <span id="smu_song_name" class="smu-song-name">${curTrack.title}</span>
+                <button id="smu_swap_btn" class="smu-swap-tag" type="button" title="点击手动换源">${swapBadgeText}</button>
+              </div>
               <div id="smu_artist_name" class="smu-artist">${curTrack.artist} ></div>
             </div>
             <div class="smu-info-r">
@@ -940,23 +1027,40 @@
       `;
       doc.body.appendChild(root);
 
-      const chatBar = root.querySelector('#smu_chat_bar');
-      const chatInp = root.querySelector('#smu_chat_inp');
+      // 独立的悬浮输入框（挂在 body，不干扰主屏布局）
+      const chatFloat = doc.createElement('div');
+      chatFloat.id = 'smu_chat_float';
+      chatFloat.innerHTML = `
+        <input id="smu_chat_inp" placeholder="发一句气泡耳语..." autocomplete="off">
+        <button id="smu_chat_cancel" class="smu-cancel-btn" type="button">收起</button>
+        <button id="smu_chat_send" class="smu-send-btn" type="button">${SVG.send}</button>
+      `;
+      doc.body.appendChild(chatFloat);
+
+      const chatInp = chatFloat.querySelector('#smu_chat_inp');
       const segMu = root.querySelector('#smu_seg_mu');
       const segChat = root.querySelector('#smu_seg_chat');
 
       const toggleChat = (forceOpen) => {
-        const open = typeof forceOpen === 'boolean' ? forceOpen : !chatBar.classList.contains('open');
-        chatBar.classList.toggle('open', open);
+        const open = typeof forceOpen === 'boolean' ? forceOpen : !chatFloat.classList.contains('open');
+        chatFloat.classList.toggle('open', open);
         segChat.classList.toggle('active', open);
         segMu.classList.toggle('active', !open);
-        if (open) chatInp.focus();
+        if (open) {
+          chatInp.focus();
+          win.setTimeout(syncFloatChatPos, 120);
+        } else {
+          chatInp.blur();
+          chatFloat.style.bottom = 'calc(env(safe-area-inset-bottom, 0px) + 14px)';
+        }
       };
+
       const doSendBubble = () => {
         const v = (chatInp.value || '').trim();
         if (!v) return;
         chatInp.value = '';
         sendBubbleMsg(v);
+        toggleChat(false);
       };
 
       const togglePlay = () => {
@@ -970,13 +1074,15 @@
         playTrack(list[(i + d + list.length) % list.length]);
       };
 
-      root.querySelector('#smu_close_btn').onclick = () => root.remove();
+      root.querySelector('#smu_close_btn').onclick = () => { chatFloat.remove(); root.remove(); };
       root.querySelector('#smu_star_pill').onclick = openStarShop;
-      root.querySelector('#smu_my_frame').onclick = openStarShop;
+      root.querySelector('#smu_my_box').onclick = openStarShop;
+      root.querySelector('#smu_swap_btn').onclick = () => trySwapSource(true);
       root.querySelector('#smu_chat_btn').onclick = () => toggleChat();
       segChat.onclick = () => toggleChat(true);
       segMu.onclick = () => toggleChat(false);
-      root.querySelector('#smu_chat_send').onclick = doSendBubble;
+      chatFloat.querySelector('#smu_chat_cancel').onclick = () => toggleChat(false);
+      chatFloat.querySelector('#smu_chat_send').onclick = doSendBubble;
       chatInp.onkeydown = e => { if (e.key === 'Enter') doSendBubble(); };
 
       root.querySelector('#smu_more_btn').onclick = openPlaylistSheet;
@@ -1037,88 +1143,4 @@
       appGrid.insertBefore(item, appGrid.firstChild);
     }
   }, 400);
-})();
-// ========== Sum一起听歌 · 破30秒VIP试听自动换全曲补丁 (v1.0) ==========
-(function () {
-  const win = window.parent || window;
-  const doc = win.document;
-  if (win.__st_sum_music_unblock_v1) return;
-  win.__st_sum_music_unblock_v1 = true;
-
-  const triedUrls = new Set();
-
-  async function fetchFullTrackUrl(title, artist) {
-    const kw = encodeURIComponent(`${title} ${artist || ''}`.trim());
-    // 依次尝试多源免费全曲接口（酷我源 / GDStudio多源接口）
-    const searchApis = [
-      {
-        type: 'gd_kw',
-        url: `https://music-api.gdstudio.xyz/api.php?types=search&source=kuwo&name=${kw}&count=5&pages=1`
-      },
-      {
-        type: 'gd_netease',
-        url: `https://music-api.gdstudio.xyz/api.php?types=search&source=netease&name=${kw}&count=3&pages=1`
-      }
-    ];
-
-    for (const item of searchApis) {
-      try {
-        const r = await win.fetch(item.url);
-        if (!r.ok) continue;
-        const list = await r.json();
-        if (!Array.isArray(list) || !list.length) continue;
-
-        const best = list[0];
-        const source = item.type === 'gd_kw' ? 'kuwo' : 'netease';
-        const urlRes = await win.fetch(`https://music-api.gdstudio.xyz/api.php?types=url&source=${source}&id=${best.id}&br=320`);
-        if (!urlRes.ok) continue;
-        const urlData = await urlRes.json();
-        if (urlData && urlData.url && /^https?:\/\//i.test(urlData.url)) {
-          return urlData.url;
-        }
-      } catch (e) {}
-    }
-    return '';
-  }
-
-  function bindAudioUnblock() {
-    const audio = doc.getElementById('st_sum_global_audio');
-    if (!audio || audio.dataset.unblockBound === '1') return;
-    audio.dataset.unblockBound = '1';
-
-    async function tryUpgradeCurrentSong() {
-      const curSrc = audio.src || '';
-      if (!curSrc || triedUrls.has(curSrc)) return;
-
-      const title = (doc.getElementById('smu_song_name')?.textContent || doc.getElementById('smu_lcd_t')?.textContent || '').trim();
-      const rawArtist = (doc.getElementById('smu_lcd_a')?.textContent || '').trim();
-      if (!title || title === '未播放歌曲') return;
-
-      triedUrls.add(curSrc);
-      if (win.toastr) win.toastr.info(`检测到《${title}》为试听/失效片段，正在匹配完整音源...`, '一起听歌');
-
-      const fullUrl = await fetchFullTrackUrl(title, rawArtist);
-      if (fullUrl && fullUrl !== curSrc) {
-        triedUrls.add(fullUrl);
-        const wasPlaying = !audio.paused;
-        audio.src = fullUrl;
-        if (wasPlaying) audio.play().catch(() => {});
-        if (win.toastr) win.toastr.success(`已切换《${title}》完整版音源`, '一起听歌');
-      }
-    }
-
-    // 1. 加载出时长后，若在 4~36 秒之间（典型网易云 30s 试听），自动换完整版
-    audio.addEventListener('loadedmetadata', () => {
-      if (audio.duration > 4 && audio.duration <= 36) {
-        tryUpgradeCurrentSong();
-      }
-    });
-
-    // 2. 若原网易云链接 403 过期报错，也自动重新抓取能播的源
-    audio.addEventListener('error', () => {
-      tryUpgradeCurrentSong();
-    });
-  }
-
-  win.setInterval(bindAudioUnblock, 500);
 })();
