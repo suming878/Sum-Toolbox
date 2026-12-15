@@ -1,15 +1,16 @@
 // ==========================================================================
-// 【Sum工具箱独立模块：music.js v3.2 · 纯白 iPod + 和Char/好友听歌 + 头像气泡聊天 + 网易云UID导入】
+// 【Sum工具箱独立模块：music.js v3.3 · 纯白 iPod + 星星攒取 + 头像框小铺 + 气泡聊天】
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_music_v32) return;
-  win.__st_sum_music_v32 = true;
+  if (win.__st_sum_music_v33) return;
+  win.__st_sum_music_v33 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PLAYLIST = 'st_sum_music_playlist_v3';
   const K_STATS = 'st_sum_music_stats_v2';
+  const K_SHOP = 'st_sum_music_shop_v1';
   const TOPIC_PRE = 'st_sum_cloud_v6/music/';
   const INV_PRE = 'st_sum_cloud_v6/music_inv/';
 
@@ -22,6 +23,19 @@
   const saveList = arr => lsSet(K_PLAYLIST, JSON.stringify(arr.slice(0, 200)));
   const loadStats = () => { try { return JSON.parse(lsGet(K_STATS) || '{}'); } catch (e) { return {}; } };
   const saveStats = obj => lsSet(K_STATS, JSON.stringify(obj));
+
+  const DEFAULT_SHOP = { stars: 3, owned: ['none'], equipped: 'none', lastCheckin: '' };
+  const loadShop = () => { try { return Object.assign({}, DEFAULT_SHOP, JSON.parse(lsGet(K_SHOP) || '{}')); } catch (e) { return { ...DEFAULT_SHOP }; } };
+  const saveShop = s => lsSet(K_SHOP, JSON.stringify(s));
+
+  const FRAMES = [
+    { id: 'none', name: '无框', price: 0, desc: '极简纯白' },
+    { id: 'pearl', name: '珍珠白光', price: 5, desc: '柔光呼吸环' },
+    { id: 'silver', name: '星芒银环', price: 10, desc: '金属流光环' },
+    { id: 'pink', name: '雾粉甜心', price: 15, desc: '柔粉双层环' },
+    { id: 'aurora', name: '极光幻彩', price: 25, desc: '淡彩渐变环' },
+    { id: 'gold', name: '暗夜黑金', price: 40, desc: '黑金质感环' }
+  ];
 
   let myProfile = { name: lsGet('st_sum_friend_myname_v1') || '我', avatar: '' };
   let friendsCache = [];
@@ -80,7 +94,20 @@
 
   let client = null, curRoom = '', partner = null, isRemote = false, loopOne = false, liked = false;
   let curTrack = { title: '未播放歌曲', artist: '点右下角导入网易云歌单', cover: '', url: '' };
-  let myBubbleTimer = null, partnerBubbleTimer = null;
+  let myBubbleTimer = null, partnerBubbleTimer = null, lastChatStarTs = 0, listenTick = 0;
+
+  function addStars(n = 1) {
+    const shop = loadShop();
+    shop.stars = (shop.stars || 0) + n;
+    saveShop(shop);
+    const pill = doc.getElementById('smu_star_pill');
+    if (pill) {
+      pill.classList.remove('bump');
+      void pill.offsetWidth;
+      pill.classList.add('bump');
+    }
+    updateUI();
+  }
 
   function loadMQTT(cb) {
     if (win.mqtt) return cb();
@@ -99,7 +126,7 @@
     if (client) return;
     loadMQTT(() => {
       client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-        clientId: `sum_mu32_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+        clientId: `sum_mu33_${myId}_${Math.random().toString(16).slice(2, 6)}`,
         clean: true, keepalive: 30, reconnectPeriod: 3000
       });
       client.on('connect', () => {
@@ -112,10 +139,7 @@
           if (!d || d.from === myId) return;
           if (topic === `${INV_PRE}${myId}`) { showInvitePopup(d); return; }
           if (topic === `${TOPIC_PRE}${curRoom}`) {
-            if (d.action === 'bubble' && d.text) {
-              showAvatarBubble('partner', d.text);
-              return;
-            }
+            if (d.action === 'bubble' && d.text) { showAvatarBubble('partner', d.text); return; }
             if (partner && d.from === partner.id) partner.joined = true;
             if (d.action === 'join') { broadcastState('sync'); updateUI(); return; }
             applyRemoteState(d);
@@ -176,7 +200,6 @@
     updateUI();
   }
 
-  // 在头像下方显示聊天气泡
   function showAvatarBubble(who, text, keepMs = 9000) {
     const el = doc.getElementById(who === 'me' ? 'smu_my_bbl' : 'smu_p_bbl');
     if (!el) return;
@@ -191,23 +214,28 @@
     }
   }
 
-  // 发送听歌气泡消息（好友走云端同步，Char 走酒馆 AI 回复）
   async function sendBubbleMsg(text) {
     const clean = (text || '').trim();
     if (!clean) return;
     showAvatarBubble('me', clean);
 
+    // 发气泡耳语攒星星（每 10 秒最多 +1）
+    const now = Date.now();
+    if (now - lastChatStarTs > 10000) {
+      lastChatStarTs = now;
+      addStars(1);
+    }
+
     if (!partner) return;
     if (!partner.isChar) {
       if (client && client.connected && curRoom) {
         try {
-          client.publish(`${TOPIC_PRE}${curRoom}`, JSON.stringify({ from: myId, action: 'bubble', text: clean, ts: Date.now() }), { qos: 0 });
+          client.publish(`${TOPIC_PRE}${curRoom}`, JSON.stringify({ from: myId, action: 'bubble', text: clean, ts: now }), { qos: 0 });
         } catch (e) {}
       }
       return;
     }
 
-    // 和 Char 听歌：调用酒馆静默生成一句符合人设的短回复
     showAvatarBubble('partner', '...', 25000);
     const ctx = getCtx();
     try {
@@ -215,14 +243,10 @@
         const prompt = `你现在是${partner.name}，正在和${myProfile.name || '用户'}戴着耳机一起听歌，当前播放的歌曲是《${curTrack.title}》（歌手：${curTrack.artist || '未知'}）。对方刚对你耳语说：「${clean}」。请直接以${partner.name}的口吻简短回复一句话（不超过28个字，自然亲密，不要加引号或括号动作描写）。`;
         const reply = await ctx.generateQuietPrompt({ quietPrompt: prompt });
         const finalTxt = String(reply || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim().slice(0, 60);
-        if (finalTxt) {
-          showAvatarBubble('partner', finalTxt, 12000);
-          return;
-        }
+        if (finalTxt) { showAvatarBubble('partner', finalTxt, 12000); return; }
       }
     } catch (e) {}
 
-    // 兜底轻量回复（当酒馆未连接 API 时）
     const fallbacks = ['这首歌挺好听的。', '嗯，我在听呢。', '跟你一起听很舒服。', '这句旋律我挺喜欢的。'];
     showAvatarBubble('partner', fallbacks[Math.floor(Math.random() * fallbacks.length)], 9000);
   }
@@ -234,14 +258,20 @@
     playTrack(list[(idx + 1) % list.length]);
   });
 
+  // 累计听歌时长 & 每满 60 秒 +1 颗星星
   win.setInterval(() => {
     if (!audio.paused && partner && partner.id) {
       const stats = loadStats();
-      if (!stats[partner.id]) stats[partner.id] = { sec: 0, stars: 1 };
+      if (!stats[partner.id]) stats[partner.id] = { sec: 0 };
       stats[partner.id].sec += 1;
-      stats[partner.id].stars = Math.max(1, Math.floor(stats[partner.id].sec / 600) + 1);
       saveStats(stats);
-      updateUI();
+      listenTick += 1;
+      if (listenTick >= 60) {
+        listenTick = 0;
+        addStars(1);
+      } else {
+        updateUI();
+      }
     }
   }, 1000);
 
@@ -255,10 +285,12 @@
   }
 
   function injectCSS() {
-    if (doc.getElementById('sum_music_v32_css')) return;
+    if (doc.getElementById('sum_music_v33_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_music_v32_css';
+    st.id = 'sum_music_v33_css';
     st.textContent = `
+      @keyframes smuBump { 0%{transform:scale(1)} 40%{transform:scale(1.18)} 100%{transform:scale(1)} }
+      @keyframes smuPearl { 0%,100%{box-shadow:0 0 0 3px rgba(255,255,255,.9),0 0 14px rgba(156,163,175,.45)} 50%{box-shadow:0 0 0 5px rgba(255,255,255,1),0 0 22px rgba(107,114,128,.6)} }
       #sum_music_full {
         position: fixed; inset: 0; z-index: 999998; background: #F9FAFC;
         display: flex; flex-direction: column; justify-content: space-between;
@@ -268,21 +300,41 @@
       }
       .smu-top { display: flex; align-items: center; justify-content: space-between; flex: none; }
       .smu-icon-btn { width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-      .smu-star-pill { display: inline-flex; align-items: center; gap: 5px; background: #EFF1F5; border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 700; color: #374151; }
+      .smu-star-pill {
+        display: inline-flex; align-items: center; gap: 5px; background: #EFF1F5;
+        border: 1px solid #E5E7EB; border-radius: 99px; padding: 5px 12px;
+        font-size: 13px; font-weight: 700; color: #374151; cursor: pointer;
+      }
+      .smu-star-pill.bump { animation: smuBump 0.35s ease; }
 
-      /* 顶部双人头像 + 头像正下方聊天气泡 */
       .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; margin-top: -6px; position: relative; z-index: 5; }
       .smu-av-pair { display: flex; align-items: flex-start; justify-content: center; gap: 22px; }
       .smu-av-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
+
+      /* 头像框外层容器 */
+      .smu-av-frame {
+        width: 60px; height: 60px; border-radius: 50%; padding: 3px;
+        display: flex; align-items: center; justify-content: center;
+        box-sizing: border-box; position: relative; transition: all 0.25s ease;
+      }
+      .smu-av-frame.frame-none { padding: 0; background: transparent; }
+      .smu-av-frame.frame-pearl { background: #FFFFFF; animation: smuPearl 2.8s ease-in-out infinite; }
+      .smu-av-frame.frame-silver { background: linear-gradient(135deg, #E5E7EB 0%, #9CA3AF 50%, #F3F4F6 100%); box-shadow: 0 4px 14px rgba(107,114,128,.25); }
+      .smu-av-frame.frame-pink { background: linear-gradient(135deg, #FBCFE8 0%, #F472B6 50%, #FCE7F3 100%); box-shadow: 0 4px 14px rgba(244,114,182,.28); }
+      .smu-av-frame.frame-aurora { background: linear-gradient(135deg, #C4B5FD 0%, #93C5FD 50%, #F9A8D4 100%); box-shadow: 0 4px 16px rgba(147,197,253,.35); }
+      .smu-av-frame.frame-gold { background: linear-gradient(135deg, #18181B 0%, #D4AF37 52%, #27272A 100%); box-shadow: 0 4px 14px rgba(24,24,27,.28); }
+
       .smu-av {
         width: 54px; height: 54px; border-radius: 50%; background: #F3F4F6;
-        border: 2.5px solid #FFF; overflow: hidden; display: flex; align-items: center; justify-content: center;
-        font-size: 17px; font-weight: 700; color: #6B7280; box-shadow: 0 6px 18px rgba(17,24,39,.08); cursor: pointer;
+        border: 2px solid #FFF; overflow: hidden; display: flex; align-items: center; justify-content: center;
+        font-size: 17px; font-weight: 700; color: #6B7280; box-shadow: 0 4px 14px rgba(17,24,39,.07); cursor: pointer;
+        box-sizing: border-box;
       }
       .smu-av.dashed { border: 1.6px dashed #D1D5DB; box-shadow: none; background: #FFF; }
       .smu-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
       .smu-bbl {
-        position: absolute; top: 62px; left: 50%; transform: translateX(-50%) translateY(-4px) scale(0.92);
+        position: absolute; top: 66px; left: 50%; transform: translateX(-50%) translateY(-4px) scale(0.92);
         min-width: 44px; max-width: 148px; width: max-content;
         background: #FFFFFF; color: #1F2937; border: 1px solid #ECEEF2;
         border-radius: 13px; padding: 6px 10px; font-size: 11.5px; line-height: 1.38;
@@ -298,7 +350,6 @@
       .smu-bbl.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
       .smu-dur { font-size: 12px; color: #9CA3AF; letter-spacing: .2px; }
 
-      /* 纯白复古 iPod Classic 机身 */
       .smu-ipod-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 6px 0; }
       .smu-ipod {
         width: 210px; height: 320px; border-radius: 22px;
@@ -356,7 +407,6 @@
         border: 1px solid #E5E7EB; box-shadow: inset 0 1px 3px rgba(0,0,0,.05); cursor: pointer;
       }
 
-      /* 底部播放区 + 聊天气泡输入条 */
       .smu-bottom { flex: none; display: flex; flex-direction: column; gap: 12px; }
       .smu-chat-bar {
         display: none; align-items: center; gap: 8px; background: #FFFFFF;
@@ -405,10 +455,16 @@
       .smu-foot-more { position: absolute; right: 2px; background: transparent; border: none; color: #9CA3AF; padding: 6px; cursor: pointer; display: flex; }
 
       .smu-sheet-ov { position: fixed; inset: 0; z-index: 999999; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
-      .smu-sheet { width: 100%; max-height: 80%; background: #FFF; border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom,0px)); display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; overflow-y: auto; }
+      .smu-sheet { width: 100%; max-height: 82%; background: #FFF; border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom,0px)); display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; overflow-y: auto; }
       .smu-tab-row { display: flex; gap: 8px; background: #F4F5F7; padding: 3px; border-radius: 12px; }
       .smu-tab-btn { flex: 1; border: none; background: transparent; color: #6B7280; padding: 7px 0; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
       .smu-tab-btn.active { background: #FFFFFF; color: #111827; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+      .smu-shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+      .smu-shop-card {
+        background: #F7F8FA; border: 1.5px solid transparent; border-radius: 14px;
+        padding: 12px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 7px; cursor: pointer;
+      }
+      .smu-shop-card.equipped { border-color: #18181B; background: #FFFFFF; }
       #sum_mu_inv_banner {
         position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%);
         width: calc(100% - 24px); max-width: 400px; z-index: 9999999;
@@ -417,6 +473,85 @@
       }
     `;
     doc.head.appendChild(st);
+  }
+
+  // 星星小铺（每日签到 + 兑换/佩戴头像框）
+  function openStarShop() {
+    doc.getElementById('sum_mu_shop_ov')?.remove();
+    const ov = doc.createElement('div'); ov.id = 'sum_mu_shop_ov'; ov.className = 'smu-sheet-ov';
+    const today = new Date().toISOString().slice(0, 10);
+
+    const renderShop = () => {
+      const shop = loadShop();
+      const checked = shop.lastCheckin === today;
+      ov.innerHTML = `
+        <div class="smu-sheet">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:15.5px;font-weight:700;color:#111827;">星星小铺 · 头像框</span>
+              <span class="smu-star-pill" style="padding:3px 10px;font-size:12px;">${SVG.star}<span>${shop.stars}</span></span>
+            </div>
+            <button id="smu_sh_close" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">完成</button>
+          </div>
+          <div style="background:#F7F8FA;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="font-size:11.5px;color:#6B7280;line-height:1.45;">
+              <div>一起听歌每满 1 分钟 +1 星星</div>
+              <div>发送气泡耳语每条 +1 星星</div>
+            </div>
+            <button id="smu_sh_checkin" style="background:${checked ? '#E5E7EB' : '#18181B'};color:${checked ? '#9CA3AF' : '#FFF'};border:none;border-radius:99px;padding:6px 13px;font-size:12px;font-weight:600;cursor:pointer;flex:none;">${checked ? '今日已签' : '签到 +5'}</button>
+          </div>
+          <div class="smu-shop-grid" id="smu_sh_grid"></div>
+        </div>
+      `;
+      ov.querySelector('#smu_sh_close').onclick = () => ov.remove();
+      ov.querySelector('#smu_sh_checkin').onclick = () => {
+        if (checked) return;
+        const s = loadShop();
+        s.stars = (s.stars || 0) + 5;
+        s.lastCheckin = today;
+        saveShop(s);
+        renderShop();
+        updateUI();
+      };
+
+      const grid = ov.querySelector('#smu_sh_grid');
+      FRAMES.forEach(fr => {
+        const owned = shop.owned.includes(fr.id);
+        const eq = shop.equipped === fr.id;
+        const card = doc.createElement('div');
+        card.className = `smu-shop-card ${eq ? 'equipped' : ''}`;
+        card.innerHTML = `
+          <div class="smu-av-frame frame-${fr.id}" style="width:52px;height:52px;">
+            <div class="smu-av" style="width:46px;height:46px;font-size:14px;">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : (myProfile.name || '我').slice(0, 1)}</div>
+          </div>
+          <div style="font-size:12px;font-weight:700;color:#111827;">${fr.name}</div>
+          <div style="font-size:10.5px;font-weight:600;color:${eq ? '#10B981' : (owned ? '#6B7280' : '#D97706')};">${eq ? '已佩戴' : (owned ? '点击佩戴' : `${fr.price} 星星兑换`)}</div>
+        `;
+        card.onclick = () => {
+          const s = loadShop();
+          if (s.owned.includes(fr.id)) {
+            s.equipped = fr.id;
+            saveShop(s);
+            renderShop();
+            updateUI();
+          } else if (s.stars >= fr.price) {
+            s.stars -= fr.price;
+            s.owned.push(fr.id);
+            s.equipped = fr.id;
+            saveShop(s);
+            renderShop();
+            updateUI();
+          } else {
+            win.alert(`星星还差 ${fr.price - s.stars} 颗，一起听歌或发气泡就能攒星星哦`);
+          }
+        };
+        grid.appendChild(card);
+      });
+    };
+
+    doc.body.appendChild(ov);
+    ov.onclick = e => { if (e.target === ov) ov.remove(); };
+    renderShop();
   }
 
   function showInvitePopup(d) {
@@ -442,7 +577,6 @@
     });
   }
 
-  // 选择一起听歌对象：支持「好友」和「角色 (Char)」
   function openPartnerPicker() {
     syncFromIDB(() => {
       doc.getElementById('sum_mu_picker_ov')?.remove();
@@ -508,7 +642,6 @@
     });
   }
 
-  // 导入网易云歌单（支持歌单链接 / 歌单ID / 用户UID）
   async function importNetease(rawInput, mode, statusEl, onDone) {
     const clean = String(rawInput || '').trim();
     if (!clean) { statusEl.textContent = '请先输入歌单链接、歌单ID 或 网易云UID'; return; }
@@ -528,16 +661,10 @@
           const r = await win.fetch(api);
           if (!r.ok) continue;
           const j = await r.json();
-          if (j && Array.isArray(j.playlist) && j.playlist.length) {
-            pid = String(j.playlist[0].id);
-            break;
-          }
+          if (j && Array.isArray(j.playlist) && j.playlist.length) { pid = String(j.playlist[0].id); break; }
         } catch (e) {}
       }
-      if (!pid) {
-        statusEl.textContent = 'UID 查询接口暂时繁忙，请直接复制「我喜欢的音乐」分享链接导入';
-        return;
-      }
+      if (!pid) { statusEl.textContent = 'UID 查询接口暂时繁忙，请直接复制「我喜欢的音乐」分享链接导入'; return; }
     } else {
       const m = clean.match(/id=(\d+)/) || clean.match(/(\d{6,})/);
       if (!m) { statusEl.textContent = '未识别到歌单 ID，请粘贴网易云歌单分享链接'; return; }
@@ -661,10 +788,14 @@
     const root = doc.getElementById('sum_music_full');
     if (!root) return;
     const stats = loadStats();
-    const st = (partner && stats[partner.id]) ? stats[partner.id] : { sec: 0, stars: 1 };
+    const st = (partner && stats[partner.id]) ? stats[partner.id] : { sec: 0 };
+    const shop = loadShop();
 
-    root.querySelector('#smu_star_cnt').textContent = String(st.stars);
+    root.querySelector('#smu_star_cnt').textContent = String(shop.stars || 0);
     root.querySelector('#smu_dur_txt').textContent = partner ? fmtDur(st.sec) : '点右侧头像选好友或 Char 一起听';
+
+    const myFrame = root.querySelector('#smu_my_frame');
+    if (myFrame) myFrame.className = `smu-av-frame frame-${shop.equipped || 'none'}`;
 
     const pAv = root.querySelector('#smu_p_av');
     if (partner) {
@@ -711,7 +842,7 @@
         <div class="smu-top">
           <button id="smu_close_btn" class="smu-icon-btn">${SVG.down}</button>
           <div style="display:flex;align-items:center;gap:6px;">
-            <span class="smu-star-pill">${SVG.star}<span id="smu_star_cnt">1</span></span>
+            <span id="smu_star_pill" class="smu-star-pill" title="星星小铺·兑换头像框">${SVG.star}<span id="smu_star_cnt">0</span></span>
             <button id="smu_more_btn" class="smu-icon-btn">${SVG.dotsV}</button>
           </div>
         </div>
@@ -719,11 +850,15 @@
         <div class="smu-head-av">
           <div class="smu-av-pair">
             <div class="smu-av-slot">
-              <div class="smu-av">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : `<span>${(myProfile.name || '我').slice(0, 1)}</span>`}</div>
+              <div id="smu_my_frame" class="smu-av-frame frame-none">
+                <div class="smu-av">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : `<span>${(myProfile.name || '我').slice(0, 1)}</span>`}</div>
+              </div>
               <div id="smu_my_bbl" class="smu-bbl"></div>
             </div>
             <div class="smu-av-slot">
-              <div id="smu_p_av" class="smu-av dashed">${SVG.plus}</div>
+              <div class="smu-av-frame frame-none">
+                <div id="smu_p_av" class="smu-av dashed">${SVG.plus}</div>
+              </div>
               <div id="smu_p_bbl" class="smu-bbl"></div>
             </div>
           </div>
@@ -836,6 +971,8 @@
       };
 
       root.querySelector('#smu_close_btn').onclick = () => root.remove();
+      root.querySelector('#smu_star_pill').onclick = openStarShop;
+      root.querySelector('#smu_my_frame').onclick = openStarShop;
       root.querySelector('#smu_chat_btn').onclick = () => toggleChat();
       segChat.onclick = () => toggleChat(true);
       segMu.onclick = () => toggleChat(false);
