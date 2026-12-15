@@ -2115,3 +2115,19 @@
     }
   }, 300);
 })();
+// 修复：恢复 Ins 连续消息合并圆角（不被外观设置覆盖）
+(function () {
+  const doc = (window.parent || window).document;
+  if (doc.getElementById('sum_ig_merge_fix_v1')) return;
+  const st = doc.createElement('style');
+  st.id = 'sum_ig_merge_fix_v1';
+  st.textContent = `
+    body #st_sum_modal #sum_fr_msg_box > div.ig-me.ig-first > div:last-child > div:first-child { border-radius: 20px 20px 5px 20px !important; }
+    body #st_sum_modal #sum_fr_msg_box > div.ig-me.ig-mid > div:last-child > div:first-child { border-radius: 20px 5px 5px 20px !important; }
+    body #st_sum_modal #sum_fr_msg_box > div.ig-me.ig-last > div:last-child > div:first-child { border-radius: 20px 5px 20px 20px !important; }
+    body #st_sum_modal #sum_fr_msg_box > div.ig-them.ig-first > div:last-child > div:first-child { border-radius: 20px 20px 20px 5px !important; }
+    body #st_sum_modal #sum_fr_msg_box > div.ig-them.ig-mid > div:last-child > div:first-child { border-radius: 5px 20px 20px 5px !important; }
+    body #st_sum_modal #sum_fr_msg_box > div.ig-them.ig-last > div:last-child > div:first-child { border-radius: 5px 20px 20px 20px !important; }
+  `;
+  doc.head.appendChild(st);
+})();
