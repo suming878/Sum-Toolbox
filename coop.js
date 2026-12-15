@@ -1,17 +1,17 @@
 // ==========================================================================
-// 【Sum工具箱独立模块：coop.js v2.0 · 纯白极简《双人成行》50关 + 头顶气泡聊天 + 好友联机】
+// 【Sum工具箱独立模块：coop.js v3.0 · 竖屏立体多层《双人成行》50关 + 钥匙/传送门/机关】
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_coop_v2) return;
-  win.__st_sum_coop_v2 = true;
+  if (win.__st_sum_coop_v3) return;
+  win.__st_sum_coop_v3 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_SHOP = 'st_sum_music_shop_v1';
-  const K_PROG = 'st_sum_coop_prog_v2';
-  const TOPIC_PRE = 'st_sum_cloud_v6/coop2_room/';
-  const INV_PRE = 'st_sum_cloud_v6/coop2_inv/';
+  const K_PROG = 'st_sum_coop_prog_v3';
+  const TOPIC_PRE = 'st_sum_cloud_v6/coop3_room/';
+  const INV_PRE = 'st_sum_cloud_v6/coop3_inv/';
 
   const lsGet = k => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { win.localStorage.setItem(k, v); } catch (e) {} };
@@ -67,132 +67,160 @@
     send: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>`
   };
 
-  // ========== 50 关递进关卡生成器（5大章节 × 10关，全部物理可达） ==========
+  // ========== 竖屏 360x440 立体多层 50 关设计 ==========
+  const CW = 360, CH = 440;
   function build50Levels() {
     const levels = [];
-    const walls = [{ x: 0, y: 0, w: 10, h: 270 }, { x: 470, y: 0, w: 10, h: 270 }];
+    const walls = [{ x: 0, y: 0, w: 10, h: CH }, { x: CW - 10, y: 0, w: 10, h: CH }];
 
     for (let i = 0; i < 50; i++) {
       const n = i + 1;
-      const ch = Math.floor(i / 10); // 0..4
-      const sub = i % 10;            // 0..9
+      const ch = Math.floor(i / 10);
+      const sub = i % 10;
       const lv = {
         num: n,
-        name: '',
         hint: '',
-        spawns: [{ x: 24, y: 200 }, { x: 52, y: 200 }],
-        goal: { x: 422, y: 178, w: 32, h: 42 },
+        spawns: [{ x: 26, y: 374 }, { x: 58, y: 374 }],
+        goal: { x: 292, y: 66, w: 34, h: 42 },
+        key: { x: 46, y: 84, got: false },
         solids: [...walls],
         buttons: [],
         bridges: [],
         springs: [],
         movers: [],
-        spikes: []
+        spikes: [],
+        portals: []
       };
 
       if (ch === 0) {
-        // 第1章 (1-10)：搭桥与初遇
-        lv.name = `第 ${n} 关 · 搭桥初遇`;
-        lv.hint = '一人踩住按钮展开光桥，另一人过桥后踩对面按钮接应';
-        const gapW = 75 + sub * 8;
-        const leftW = Math.max(120, 210 - sub * 6);
-        const rightX = leftW + gapW;
-        const stepY = sub >= 5 ? 200 - (sub - 5) * 6 : 220;
-        lv.solids.push({ x: 0, y: 220, w: leftW, h: 50 }, { x: rightX, y: stepY, w: 480 - rightX, h: 270 - stepY });
-        lv.buttons.push(
-          { id: 'b1', x: leftW - 38, y: 214, w: 26, h: 6, color: '#F43F5E' },
-          { id: 'b2', x: rightX + 12, y: stepY - 6, w: 26, h: 6, color: '#3B82F6' }
-        );
-        lv.bridges.push({ id: 'br1', x: leftW, y: Math.max(220, stepY), w: gapW, h: 10, color: '#F43F5E', req: ['b1', 'b2'], mode: 'or' });
-        if (sub >= 4) {
-          lv.solids.push({ x: leftW + Math.floor(gapW / 2) - 24, y: 172 - (sub % 3) * 10, w: 48, h: 10 });
-        }
-        lv.goal = { x: 424, y: stepY - 42, w: 32, h: 42 };
-      } else if (ch === 1) {
-        // 第2章 (11-20)：踩头二段跳与高台石门
-        lv.name = `第 ${n} 关 · 踩头飞跃`;
-        lv.hint = '跳到队友头顶借力上高台，踩下机关降下石门';
-        const highY = 152 - (sub % 4) * 6;
-        const topY = highY - 46;
-        const platX = 115 + (sub % 3) * 20;
+        // 第1章 (1-10)：多层搭桥 + 拿钥匙开门
+        lv.hint = '先配合拿取金色钥匙解锁大门，再一起抵达顶层终点';
+        const off = (sub % 3) * 10;
         lv.solids.push(
-          { x: 0, y: 220, w: 480, h: 50 },
-          { x: platX, y: highY, w: 96, h: 12 },
-          { x: platX + 135, y: topY, w: 110, h: 12 }
+          { x: 10, y: 404, w: 340, h: 36 },
+          { x: 10, y: 318, w: 135 - off, h: 14 },
+          { x: 225 + off, y: 318, w: 125 - off, h: 14 },
+          { x: 95, y: 230, w: 170, h: 14 },
+          { x: 10, y: 142, w: 125, h: 14 },
+          { x: 235, y: 142, w: 115, h: 14 }
         );
-        lv.buttons.push({ id: 'b1', x: platX + 175, y: topY - 6, w: 26, h: 6, color: '#3B82F6' });
-        lv.bridges.push({ id: 'g1', x: 368, y: 146, w: 14, h: 74, color: '#3B82F6', req: ['b1'], mode: 'invert' });
-        if (sub >= 5) {
-          lv.spikes.push({ x: platX + 100, y: 212, w: 24 + (sub - 5) * 4, h: 8 });
-        }
-        lv.goal = { x: 424, y: 178, w: 32, h: 42 };
-      } else if (ch === 2) {
-        // 第3章 (21-30)：弹簧床与空中配合
-        lv.name = `第 ${n} 关 · 弹簧飞跃`;
-        lv.hint = '借助弹簧跃上高台，配合机关打开通往终点的桥';
-        const midX = 165 + (sub % 3) * 15;
-        const topY = 114 - (sub % 3) * 6;
-        lv.solids.push(
-          { x: 0, y: 220, w: 155, h: 50 },
-          { x: midX, y: topY, w: 105, h: 12 },
-          { x: 350, y: 124, w: 130, h: 146 }
-        );
-        lv.springs.push({ x: 112, y: 212, w: 24, h: 8 });
+        lv.springs.push({ x: 306, y: 396, w: 26, h: 8 });
         lv.buttons.push(
-          { id: 'b1', x: midX + 38, y: topY - 6, w: 26, h: 6, color: '#F43F5E' },
-          { id: 'b2', x: 364, y: 118, w: 26, h: 6, color: '#3B82F6' }
-        );
-        lv.bridges.push({ id: 'br1', x: midX + 105, y: 124, w: 350 - (midX + 105), h: 10, color: '#F43F5E', req: ['b1', 'b2'], mode: 'or' });
-        if (sub >= 4) {
-          lv.solids.push({ x: 20, y: 124, w: 85, h: 12 });
-          lv.buttons[0].x = 48; lv.buttons[0].y = 118;
-        }
-        lv.goal = { x: 424, y: 82, w: 32, h: 42 };
-      } else if (ch === 3) {
-        // 第4章 (31-40)：升降电梯与双人同步
-        lv.name = `第 ${n} 关 · 升降机关`;
-        lv.hint = '乘坐移动平台到达高处，踩住机关护送队友过关';
-        const spd = 0.016 + sub * 0.0018;
-        lv.solids.push(
-          { x: 0, y: 220, w: 135, h: 50 },
-          { x: 225, y: 162, w: 96, h: 12 },
-          { x: 28, y: 108, w: 102, h: 12 },
-          { x: 366, y: 116, w: 114, h: 154 }
-        );
-        lv.movers.push({ x: 145, y: 208, w: 54, h: 10, x1: 145, y1: 208, x2: 145, y2: 108, speed: spd });
-        lv.buttons.push(
-          { id: 'b1', x: 64, y: 102, w: 26, h: 6, color: '#F43F5E' },
-          { id: 'b2', x: 382, y: 110, w: 26, h: 6, color: '#3B82F6' }
-        );
-        lv.bridges.push({ id: 'br1', x: 260, y: 116, w: 106, h: 10, color: '#F43F5E', req: ['b1', 'b2'], mode: 'or' });
-        if (sub >= 5) {
-          lv.spikes.push({ x: 256, y: 154, w: 24, h: 8 });
-        }
-        lv.goal = { x: 424, y: 74, w: 32, h: 42 };
-      } else {
-        // 第5章 (41-50)：终极试炼（弹簧 + 电梯 + 尖刺 + 双桥）
-        lv.name = `第 ${n} 关 · 终极试炼`;
-        lv.hint = '躲避尖刺，灵活结合弹簧、电梯与双机关登上终点！';
-        const spd = 0.02 + sub * 0.0015;
-        lv.solids.push(
-          { x: 0, y: 220, w: 125, h: 50 },
-          { x: 355, y: 220, w: 125, h: 50 },
-          { x: 24, y: 138, w: 86, h: 12 },
-          { x: 370, y: 138, w: 86, h: 12 },
-          { x: 174, y: 86, w: 132, h: 12 }
-        );
-        lv.springs.push({ x: 86, y: 212, w: 22, h: 8 });
-        lv.buttons.push(
-          { id: 'b1', x: 52, y: 132, w: 26, h: 6, color: '#F43F5E' },
-          { id: 'b2', x: 400, y: 132, w: 26, h: 6, color: '#3B82F6' }
+          { id: 'b1', x: 158, y: 224, w: 28, h: 6, color: '#F43F5E' },
+          { id: 'b2', x: 256, y: 136, w: 28, h: 6, color: '#3B82F6' }
         );
         lv.bridges.push(
-          { id: 'brL', x: 125, y: 220, w: 230, h: 10, color: '#F43F5E', req: ['b1'], mode: 'or' },
-          { id: 'brT', x: 110, y: 122, w: 64, h: 10, color: '#3B82F6', req: ['b2'], mode: 'or' }
+          { id: 'br1', x: 145 - off, y: 318, w: 80 + off * 2, h: 10, color: '#F43F5E', req: ['b1', 'b2'], mode: 'or' },
+          { id: 'br2', x: 135, y: 142, w: 100, h: 10, color: '#3B82F6', req: ['b1', 'b2'], mode: 'or' }
         );
-        lv.movers.push({ x: 312, y: 156, w: 46, h: 10, x1: 312, y1: 156, x2: 312, y2: 88, speed: spd });
-        lv.spikes.push({ x: 226, y: 212, w: 28, h: 8 });
-        lv.goal = { x: 224, y: 44, w: 32, h: 42 };
+        lv.springs.push({ x: 34, y: 310, w: 24, h: 8 });
+        if (sub >= 3) lv.spikes.push({ x: 164, y: 396, w: 26 + sub * 2, h: 8 });
+        lv.key = { x: 46, y: 112, got: false };
+        lv.goal = { x: 296, y: 100, w: 34, h: 42 };
+      } else if (ch === 1) {
+        // 第2章 (11-20)：踩头高台 + 激光闸门
+        lv.hint = '踩队友头顶借力上高台，踩住机关解除顶层闸门';
+        const shift = (sub % 4) * 8;
+        lv.solids.push(
+          { x: 10, y: 404, w: 340, h: 36 },
+          { x: 110 + shift, y: 330, w: 130, h: 14 },
+          { x: 10, y: 252, w: 120, h: 14 },
+          { x: 220, y: 252, w: 130, h: 14 },
+          { x: 95, y: 174, w: 170, h: 14 },
+          { x: 10, y: 106, w: 340, h: 14 }
+        );
+        lv.springs.push({ x: 36, y: 244, w: 24, h: 8 }, { x: 300, y: 244, w: 24, h: 8 });
+        lv.buttons.push(
+          { id: 'b1', x: 166, y: 168, w: 28, h: 6, color: '#F43F5E' },
+          { id: 'b2', x: 44, y: 100, w: 28, h: 6, color: '#3B82F6' }
+        );
+        lv.bridges.push(
+          { id: 'g1', x: 252, y: 36, w: 12, h: 70, color: '#F43F5E', req: ['b1', 'b2'], mode: 'invert' }
+        );
+        lv.spikes.push({ x: 150, y: 396, w: 30, h: 8 });
+        if (sub >= 4) lv.spikes.push({ x: 160, y: 100, w: 24, h: 6 });
+        lv.key = { x: 172, y: 74, got: false };
+        lv.goal = { x: 294, y: 64, w: 34, h: 42 };
+      } else if (ch === 2) {
+        // 第3章 (21-30)：双色传送门迷宫
+        lv.hint = '利用成对传送门穿梭高低层，分工拿钥匙并踩下机关';
+        lv.solids.push(
+          { x: 10, y: 404, w: 155, h: 36 },
+          { x: 195, y: 404, w: 155, h: 36 },
+          { x: 10, y: 292, w: 145, h: 14 },
+          { x: 205, y: 292, w: 145, h: 14 },
+          { x: 80, y: 196, w: 200, h: 14 },
+          { x: 10, y: 112, w: 130, h: 14 },
+          { x: 220, y: 112, w: 130, h: 14 }
+        );
+        lv.portals.push(
+          { id: 'pA', x: 126, y: 368, w: 22, h: 32, toX: 222, toY: 256, color: '#8B5CF6' },
+          { id: 'pB', x: 312, y: 256, w: 22, h: 32, toX: 34, toY: 76, color: '#0EA5E9' }
+        );
+        lv.buttons.push(
+          { id: 'b1', x: 258, y: 286, w: 28, h: 6, color: '#F43F5E' },
+          { id: 'b2', x: 86, y: 106, w: 28, h: 6, color: '#3B82F6' }
+        );
+        lv.bridges.push(
+          { id: 'br1', x: 155, y: 292, w: 50, h: 10, color: '#F43F5E', req: ['b1'], mode: 'or' },
+          { id: 'br2', x: 140, y: 112, w: 80, h: 10, color: '#3B82F6', req: ['b1', 'b2'], mode: 'or' }
+        );
+        lv.springs.push({ x: 36, y: 284, w: 24, h: 8 });
+        if (sub >= 3) lv.spikes.push({ x: 162, y: 188, w: 32, h: 8 });
+        lv.key = { x: 170, y: 162, got: false };
+        lv.goal = { x: 294, y: 70, w: 34, h: 42 };
+      } else if (ch === 3) {
+        // 第4章 (31-40)：双电梯垂直配合
+        lv.hint = '配合乘坐升降电梯，一人守住机关，另一人取钥匙并接应';
+        const spd = 0.018 + sub * 0.0016;
+        lv.solids.push(
+          { x: 10, y: 404, w: 145, h: 36 },
+          { x: 205, y: 404, w: 145, h: 36 },
+          { x: 10, y: 274, w: 115, h: 14 },
+          { x: 235, y: 274, w: 115, h: 14 },
+          { x: 10, y: 132, w: 120, h: 14 },
+          { x: 230, y: 132, w: 120, h: 14 }
+        );
+        lv.movers.push(
+          { x: 155, y: 392, w: 50, h: 10, x1: 155, y1: 392, x2: 155, y2: 266, speed: spd },
+          { x: 155, y: 250, w: 50, h: 10, x1: 155, y1: 250, x2: 155, y2: 134, speed: spd * 1.15 }
+        );
+        lv.buttons.push(
+          { id: 'b1', x: 52, y: 268, w: 28, h: 6, color: '#F43F5E' },
+          { id: 'b2', x: 278, y: 268, w: 28, h: 6, color: '#3B82F6' }
+        );
+        lv.bridges.push(
+          { id: 'br1', x: 130, y: 132, w: 100, h: 10, color: '#F43F5E', req: ['b1', 'b2'], mode: 'or' }
+        );
+        lv.spikes.push({ x: 252, y: 396, w: 32, h: 8 });
+        lv.key = { x: 46, y: 98, got: false };
+        lv.goal = { x: 294, y: 90, w: 34, h: 42 };
+      } else {
+        // 第5章 (41-50)：终极高塔（电梯+传送门+弹簧+尖刺+双门）
+        lv.hint = '终极高塔试炼！结合传送门、电梯、弹簧与双机关通关';
+        const spd = 0.02 + sub * 0.0018;
+        lv.solids.push(
+          { x: 10, y: 404, w: 130, h: 36 },
+          { x: 220, y: 404, w: 130, h: 36 },
+          { x: 10, y: 300, w: 105, h: 14 },
+          { x: 245, y: 300, w: 105, h: 14 },
+          { x: 105, y: 210, w: 150, h: 14 },
+          { x: 10, y: 118, w: 115, h: 14 },
+          { x: 235, y: 118, w: 115, h: 14 }
+        );
+        lv.movers.push({ x: 155, y: 392, w: 50, h: 10, x1: 155, y1: 392, x2: 155, y2: 290, speed: spd });
+        lv.springs.push({ x: 300, y: 292, w: 24, h: 8 });
+        lv.portals.push({ id: 'pA', x: 28, y: 264, w: 22, h: 32, toX: 34, toY: 82, color: '#8B5CF6' });
+        lv.buttons.push(
+          { id: 'b1', x: 166, y: 204, w: 28, h: 6, color: '#F43F5E' },
+          { id: 'b2', x: 76, y: 112, w: 28, h: 6, color: '#3B82F6' }
+        );
+        lv.bridges.push(
+          { id: 'br1', x: 125, y: 118, w: 110, h: 10, color: '#F43F5E', req: ['b1', 'b2'], mode: 'or' }
+        );
+        lv.spikes.push({ x: 124, y: 202, w: 24, h: 8 }, { x: 212, y: 202, w: 24, h: 8 });
+        lv.key = { x: 170, y: 78, got: false };
+        lv.goal = { x: 294, y: 76, w: 34, h: 42 };
       }
 
       levels.push(lv);
@@ -202,23 +230,30 @@
 
   const LEVELS = build50Levels();
 
-  // ========== 联机与游戏核心状态 ==========
+  // ========== 联机与物理状态 ==========
   let client = null, curRoom = '', partner = null, myRole = 0;
   let onlineMode = false;
   let lvlIdx = Math.min(prog.current || 0, LEVELS.length - 1);
   let activeSoloIdx = 0;
   let players = [];
   let particles = [];
+  let keyGot = false;
   let keys = { left: false, right: false, jump: false };
   let rafId = null, tickCount = 0, lastSyncTs = 0, winLock = false;
 
+  const clouds = [
+    { x: 40, y: 54, w: 54, s: 0.12 },
+    { x: 210, y: 88, w: 68, s: 0.08 },
+    { x: 130, y: 162, w: 46, s: 0.1 }
+  ];
+
   function makePlayer(idx, sp) {
     return {
-      idx, x: sp.x, y: sp.y, w: 16, h: 20,
-      vx: 0, vy: 0, onGround: false, coyote: 0,
+      idx, x: sp.x, y: sp.y, w: 22, h: 26,
+      vx: 0, vy: 0, onGround: false, coyote: 0, portalCd: 0,
       facing: 1, squashX: 1, squashY: 1, blink: 0,
       color: idx === 0 ? '#F43F5E' : '#3B82F6',
-      light: idx === 0 ? '#FFE4E6' : '#DBEAFE',
+      scarf: idx === 0 ? '#FDA4AF' : '#93C5FD',
       name: idx === 0 ? '小梅' : '小科',
       bubble: '', bubbleUntil: 0
     };
@@ -234,6 +269,7 @@
     players = [makePlayer(0, lv.spawns[0]), makePlayer(1, lv.spawns[1])];
     if (oldB0) { players[0].bubble = oldB0.b; players[0].bubbleUntil = oldB0.u; }
     if (oldB1) { players[1].bubble = oldB1.b; players[1].bubbleUntil = oldB1.u; }
+    keyGot = false;
     particles = [];
     winLock = false;
     updateHUD();
@@ -242,7 +278,6 @@
     }
   }
 
-  // ========== MQTT 联机与头顶气泡聊天 ==========
   function loadMQTT(cb) {
     if (win.mqtt) return cb();
     if (doc.getElementById('st_sum_mqtt_cdn')) {
@@ -260,7 +295,7 @@
     if (client) return;
     loadMQTT(() => {
       client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-        clientId: `sum_coop2_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+        clientId: `sum_coop3_${myId}_${Math.random().toString(16).slice(2, 6)}`,
         clean: true, keepalive: 30, reconnectPeriod: 3000
       });
       client.on('connect', () => {
@@ -276,6 +311,7 @@
             if (d.action === 'pos' && players[d.role]) {
               const p = players[d.role];
               p.x = d.x; p.y = d.y; p.vx = d.vx; p.vy = d.vy; p.facing = d.facing;
+              if (d.keyGot) keyGot = true;
             } else if (d.action === 'chat' && players[d.role]) {
               players[d.role].bubble = String(d.text || '').slice(0, 28);
               players[d.role].bubbleUntil = Date.now() + 6000;
@@ -355,11 +391,11 @@
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
-  function spawnDust(x, y, color, count = 5) {
+  function spawnDust(x, y, color, count = 6) {
     for (let i = 0; i < count; i++) {
       particles.push({
-        x, y, vx: (Math.random() - 0.5) * 2.1, vy: -Math.random() * 1.5,
-        life: 16 + Math.random() * 12, maxLife: 28, size: 2 + Math.floor(Math.random() * 2), color
+        x, y, vx: (Math.random() - 0.5) * 2.4, vy: -Math.random() * 1.8,
+        life: 18 + Math.random() * 12, maxLife: 30, size: 2.5 + Math.random() * 2, color
       });
     }
   }
@@ -367,6 +403,8 @@
   function stepPhysics() {
     const lv = LEVELS[lvlIdx];
     tickCount++;
+
+    clouds.forEach(c => { c.x += c.s; if (c.x > CW + 40) c.x = -c.w - 20; });
 
     const moverRects = lv.movers.map(m => {
       const t = (Math.sin(tickCount * m.speed) + 1) / 2;
@@ -396,24 +434,25 @@
       p.squashY += (1 - p.squashY) * 0.22;
       if (Math.random() < 0.008) p.blink = 8;
       if (p.blink > 0) p.blink--;
+      if (p.portalCd > 0) p.portalCd--;
 
       if (onlineMode && !isControlled) return;
 
       if (isControlled) {
-        if (keys.left) { p.vx = -2.4; p.facing = -1; }
-        else if (keys.right) { p.vx = 2.4; p.facing = 1; }
+        if (keys.left) { p.vx = -2.65; p.facing = -1; }
+        else if (keys.right) { p.vx = 2.65; p.facing = 1; }
         else { p.vx *= 0.72; if (Math.abs(p.vx) < 0.1) p.vx = 0; }
 
         if (keys.jump && (p.onGround || p.coyote > 0)) {
-          p.vy = -5.8; p.onGround = false; p.coyote = 0;
-          p.squashX = 0.78; p.squashY = 1.24;
-          spawnDust(p.x + p.w / 2, p.y + p.h, '#CBD5E1', 5);
+          p.vy = -6.9; p.onGround = false; p.coyote = 0;
+          p.squashX = 0.76; p.squashY = 1.26;
+          spawnDust(p.x + p.w / 2, p.y + p.h, '#94A3B8', 5);
         }
       } else {
         p.vx *= 0.75;
       }
 
-      p.vy = Math.min(7.6, p.vy + 0.30);
+      p.vy = Math.min(8.5, p.vy + 0.32);
 
       p.x += p.vx;
       for (const c of colliders) {
@@ -443,26 +482,42 @@
       // 踩队友头顶二段跳
       const other = players[1 - idx];
       if (other && p.vy >= 0) {
-        const feet = { x: p.x + 2, y: p.y + p.h - 4, w: p.w - 4, h: 6 };
-        const head = { x: other.x, y: other.y, w: other.w, h: 6 };
-        if (overlap(feet, head) && p.y + p.h <= other.y + 8) {
+        const feet = { x: p.x + 2, y: p.y + p.h - 5, w: p.w - 4, h: 7 };
+        const head = { x: other.x, y: other.y, w: other.w, h: 7 };
+        if (overlap(feet, head) && p.y + p.h <= other.y + 10) {
           p.y = other.y - p.h; p.vy = 0; p.onGround = true;
         }
       }
 
-      // 弹簧床弹射
+      // 弹簧弹射
       lv.springs.forEach(sp => {
         if (overlap(p, sp)) {
-          p.vy = -8.6; p.onGround = false;
-          p.squashX = 0.72; p.squashY = 1.32;
-          spawnDust(sp.x + sp.w / 2, sp.y, '#F59E0B', 7);
+          p.vy = -9.8; p.onGround = false;
+          p.squashX = 0.7; p.squashY = 1.34;
+          spawnDust(sp.x + sp.w / 2, sp.y, '#F59E0B', 8);
         }
       });
 
+      // 传送门
+      if (p.portalCd <= 0) {
+        lv.portals.forEach(pt => {
+          if (overlap(p, pt)) {
+            p.x = pt.toX; p.y = pt.toY; p.vy = -2; p.portalCd = 45;
+            spawnDust(pt.toX + 10, pt.toY + 14, pt.color, 10);
+          }
+        });
+      }
+
+      // 拿金色钥匙
+      if (!keyGot && lv.key && overlap(p, { x: lv.key.x - 10, y: lv.key.y - 10, w: 20, h: 20 })) {
+        keyGot = true;
+        spawnDust(lv.key.x, lv.key.y, '#F59E0B', 14);
+      }
+
       // 尖刺或掉落重生
       const hitSpike = lv.spikes.some(sk => overlap(p, sk));
-      if (hitSpike || p.y > 280) {
-        spawnDust(p.x + p.w / 2, p.y + p.h / 2, p.color, 8);
+      if (hitSpike || p.y > CH + 20) {
+        spawnDust(p.x + p.w / 2, p.y + p.h / 2, p.color, 9);
         p.x = lv.spawns[idx].x; p.y = lv.spawns[idx].y; p.vx = 0; p.vy = 0;
       }
 
@@ -478,7 +533,7 @@
       const me = players[myRole];
       try {
         client.publish(`${TOPIC_PRE}${curRoom}`, JSON.stringify({
-          from: myId, action: 'pos', role: myRole,
+          from: myId, action: 'pos', role: myRole, keyGot,
           x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10,
           vx: Math.round(me.vx * 10) / 10, vy: Math.round(me.vy * 10) / 10,
           facing: me.facing
@@ -492,23 +547,23 @@
       if (pt.life <= 0) particles.splice(i, 1);
     }
 
-    if (!winLock && players.every(p => overlap(p, lv.goal))) {
+    if (!winLock && keyGot && players.every(p => overlap(p, lv.goal))) {
       winLock = true;
-      addStars(2);
+      addStars(3);
       if (lvlIdx + 2 > prog.unlocked) {
         prog.unlocked = Math.min(LEVELS.length, lvlIdx + 2);
         saveProg(prog);
       }
-      spawnDust(lv.goal.x + 16, lv.goal.y + 20, '#F59E0B', 20);
+      spawnDust(lv.goal.x + 17, lv.goal.y + 20, '#F59E0B', 24);
       const hintEl = doc.getElementById('scoop_hint');
-      if (hintEl) hintEl.textContent = `第 ${lv.num} 关通关！+2 星星，进入下一关...`;
+      if (hintEl) hintEl.textContent = `第 ${lv.num} 关通关！+3 星星，即将进入下一关...`;
       win.setTimeout(() => loadLevel((lvlIdx + 1) % LEVELS.length, true), 1200);
     }
 
     return { pressed, activeBridges, moverRects };
   }
 
-  // ========== 纯白极简风 Canvas 渲染 ==========
+  // ========== 极简插画级纯白美学渲染 ==========
   function drawRoundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -523,44 +578,63 @@
     const lv = LEVELS[lvlIdx];
     const now = Date.now();
 
-    // 1. 纯白极简点阵纸背景
-    ctx.fillStyle = '#FAFBFD';
-    ctx.fillRect(0, 0, 480, 270);
-    ctx.fillStyle = '#E5E7EB';
-    for (let gx = 20; gx < 470; gx += 24) {
-      for (let gy = 20; gy < 250; gy += 24) {
-        ctx.fillRect(gx, gy, 1.5, 1.5);
-      }
-    }
+    // 1. 柔和清透天空渐变（雾蓝 -> 奶油纯白）
+    const bg = ctx.createLinearGradient(0, 0, 0, CH);
+    bg.addColorStop(0, '#EEF2F8');
+    bg.addColorStop(0.55, '#F8FAFC');
+    bg.addColorStop(1, '#FFFFFF');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, CW, CH);
 
-    // 2. 极简建筑平台
+    // 远景极简几何山峦（增加空间层次）
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(0, CH); ctx.lineTo(80, 260); ctx.lineTo(190, CH); ctx.fill();
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
+    ctx.beginPath();
+    ctx.moveTo(140, CH); ctx.lineTo(270, 220); ctx.lineTo(CW, CH); ctx.fill();
+
+    // 柔和飘动云朵
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    clouds.forEach(c => {
+      drawRoundRect(ctx, c.x, c.y, c.w, 14, 7); ctx.fill();
+      drawRoundRect(ctx, c.x + 12, c.y - 7, c.w * 0.5, 12, 6); ctx.fill();
+    });
+
+    // 2. 立体带阴影建筑平台
     lv.solids.forEach(s => {
       if (s.w <= 12) {
-        ctx.fillStyle = '#F3F4F6';
+        ctx.fillStyle = '#E2E8F0';
         ctx.fillRect(s.x, s.y, s.w, s.h);
         return;
       }
-      ctx.fillStyle = '#E5E7EB';
-      ctx.fillRect(s.x, s.y + 3, s.w, s.h - 3);
-      ctx.fillStyle = '#18181B';
-      ctx.fillRect(s.x, s.y, s.w, 4);
+      // 柔和投影
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.05)';
+      drawRoundRect(ctx, s.x, s.y + 4, s.w, s.h, 5); ctx.fill();
+      // 主体
+      ctx.fillStyle = '#FFFFFF';
+      drawRoundRect(ctx, s.x, s.y, s.w, s.h, 5); ctx.fill();
+      // 顶面深灰精致描边
+      ctx.fillStyle = '#1E293B';
+      drawRoundRect(ctx, s.x, s.y, s.w, 4.5, 2.5); ctx.fill();
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1;
+      drawRoundRect(ctx, s.x + 0.5, s.y + 0.5, s.w - 1, s.h - 1, 5); ctx.stroke();
     });
 
-    // 3. 移动电梯平台
+    // 3. 移动升降电梯
     state.moverRects.forEach(m => {
-      ctx.fillStyle = '#18181B';
-      drawRoundRect(ctx, m.x, m.y, m.w, m.h, 3);
-      ctx.fill();
-      ctx.fillStyle = '#9CA3AF';
-      ctx.fillRect(m.x + 6, m.y + 4, m.w - 12, 2);
+      ctx.fillStyle = '#1E293B';
+      drawRoundRect(ctx, m.x, m.y, m.w, m.h, 4); ctx.fill();
+      ctx.fillStyle = '#94A3B8';
+      ctx.fillRect(m.x + 8, m.y + 4, m.w - 16, 2);
     });
 
     // 4. 弹簧床
     lv.springs.forEach(sp => {
       ctx.fillStyle = '#F59E0B';
-      drawRoundRect(ctx, sp.x, sp.y, sp.w, 4, 2);
-      ctx.fill();
-      ctx.fillStyle = '#9CA3AF';
+      drawRoundRect(ctx, sp.x, sp.y, sp.w, 4, 2); ctx.fill();
+      ctx.fillStyle = '#64748B';
       ctx.fillRect(sp.x + 5, sp.y + 4, 3, 4);
       ctx.fillRect(sp.x + sp.w - 8, sp.y + 4, 3, 4);
     });
@@ -580,13 +654,25 @@
       }
     });
 
-    // 6. 机关光桥
+    // 6. 传送门
+    lv.portals.forEach(pt => {
+      const pulse = Math.sin(tickCount * 0.1) * 2;
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = 0.16;
+      drawRoundRect(ctx, pt.x - 2 - pulse / 2, pt.y - 2, pt.w + 4 + pulse, pt.h + 2, 12); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = pt.color;
+      ctx.lineWidth = 2;
+      drawRoundRect(ctx, pt.x, pt.y, pt.w, pt.h, 10); ctx.stroke();
+      ctx.lineWidth = 1;
+    });
+
+    // 7. 机关光桥/激光闸门
     lv.bridges.forEach(br => {
       const isOn = state.activeBridges.includes(br);
       if (isOn) {
         ctx.fillStyle = br.color;
-        drawRoundRect(ctx, br.x, br.y, br.w, br.h, 3);
-        ctx.fill();
+        drawRoundRect(ctx, br.x, br.y, br.w, br.h, 4); ctx.fill();
       } else {
         ctx.strokeStyle = br.color;
         ctx.globalAlpha = 0.3;
@@ -597,28 +683,38 @@
       }
     });
 
-    // 7. 压力按钮
+    // 8. 压力按钮
     lv.buttons.forEach(b => {
       const isDown = state.pressed[b.id];
       const h = isDown ? 2 : b.h;
-      ctx.fillStyle = '#D1D5DB';
+      ctx.fillStyle = '#CBD5E1';
       ctx.fillRect(b.x - 2, b.y + b.h - 2, b.w + 4, 2);
       ctx.fillStyle = b.color;
-      ctx.fillRect(b.x, b.y + (b.h - h), b.w, h);
+      drawRoundRect(ctx, b.x, b.y + (b.h - h), b.w, h, 2); ctx.fill();
     });
 
-    // 8. 极简拱形终点门
+    // 9. 金色钥匙（未拿到时悬浮呼吸）
+    if (!keyGot && lv.key) {
+      const ky = lv.key.y + Math.sin(tickCount * 0.09) * 3;
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+      ctx.beginPath(); ctx.arc(lv.key.x, ky, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#F59E0B';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(lv.key.x - 3, ky, 4.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(lv.key.x + 1.5, ky); ctx.lineTo(lv.key.x + 9, ky); ctx.lineTo(lv.key.x + 9, ky + 3.5); ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+
+    // 10. 终点拱门（拿到钥匙后亮起金色）
     const g = lv.goal;
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
-    drawRoundRect(ctx, g.x - 2, g.y - 2, g.w + 4, g.h + 2, 16);
-    ctx.fill();
-    ctx.strokeStyle = '#18181B';
-    ctx.lineWidth = 2;
-    drawRoundRect(ctx, g.x, g.y, g.w, g.h, 14);
-    ctx.stroke();
+    ctx.fillStyle = keyGot ? 'rgba(245, 158, 11, 0.18)' : 'rgba(148, 163, 184, 0.14)';
+    drawRoundRect(ctx, g.x - 2, g.y - 2, g.w + 4, g.h + 2, 17); ctx.fill();
+    ctx.strokeStyle = keyGot ? '#F59E0B' : '#94A3B8';
+    ctx.lineWidth = 2.2;
+    drawRoundRect(ctx, g.x, g.y, g.w, g.h, 15); ctx.stroke();
     ctx.lineWidth = 1;
 
-    // 9. 绘制可爱极简角色 + 头顶聊天气泡
+    // 11. 可爱立体 Q 版角色 + 头顶聊天气泡
     players.forEach((p, idx) => {
       const isCtrl = onlineMode ? (idx === myRole) : (idx === activeSoloIdx);
       const cx = p.x + p.w / 2;
@@ -628,69 +724,82 @@
       const x = cx - w / 2;
       const y = by - h;
 
-      // 柔和小投影
-      ctx.fillStyle = 'rgba(17,24,39,0.08)';
-      ctx.beginPath();
-      ctx.ellipse(cx, by + 1, 7, 2.5, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // 投影
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.1)';
+      ctx.beginPath(); ctx.ellipse(cx, by + 1, 9, 3, 0, 0, Math.PI * 2); ctx.fill();
 
-      // 身体（圆润极简小团子）
+      // 小耳朵
       ctx.fillStyle = p.color;
-      drawRoundRect(ctx, x, y, w, h - 2, 6);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 5, y + 1, 3.8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + w - 5, y + 1, 3.8, 0, Math.PI * 2); ctx.fill();
 
-      // 脸蛋区域
+      // 身体
+      ctx.fillStyle = p.color;
+      drawRoundRect(ctx, x, y, w, h - 3, 8); ctx.fill();
+
+      // 小脸
       ctx.fillStyle = '#FFFFFF';
-      drawRoundRect(ctx, x + 2.5, y + 3.5, w - 5, 8.5, 4);
-      ctx.fill();
+      drawRoundRect(ctx, x + 3, y + 4, w - 6, 11, 5); ctx.fill();
 
-      // 眨眼与视线方向
+      // 围巾
+      ctx.fillStyle = p.scarf;
+      drawRoundRect(ctx, x + 2, y + 15.5, w - 4, 3.5, 1.5); ctx.fill();
+
+      // 动态小脚
+      const step = (Math.abs(p.vx) > 0.3 && p.onGround) ? Math.sin(tickCount * 0.42) * 2.5 : 0;
+      ctx.fillStyle = '#1E293B';
+      drawRoundRect(ctx, x + 4, by - 3.5 + Math.min(0, step), 4.5, 3.5, 1.5); ctx.fill();
+      drawRoundRect(ctx, x + w - 8.5, by - 3.5 + Math.min(0, -step), 4.5, 3.5, 1.5); ctx.fill();
+
+      // 眼睛与腮红
       if (p.blink <= 0) {
-        const ex = p.facing > 0 ? 1.2 : -1.2;
-        ctx.fillStyle = '#18181B';
-        ctx.fillRect(cx - 3.5 + ex, y + 6.5, 2, 2.6);
-        ctx.fillRect(cx + 1.5 + ex, y + 6.5, 2, 2.6);
+        const ex = p.facing > 0 ? 1.5 : -1.5;
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath(); ctx.arc(cx - 3.5 + ex, y + 9.2, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 3.5 + ex, y + 9.2, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+        ctx.beginPath(); ctx.arc(cx - 5.5 + ex, y + 11.5, 1.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 5.5 + ex, y + 11.5, 1.4, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 当前操控指示点
+      // 当前操控指示
       if (isCtrl && (!p.bubble || now > p.bubbleUntil)) {
         const bob = Math.sin(tickCount * 0.14) * 2;
         ctx.fillStyle = p.color;
         ctx.beginPath();
-        ctx.moveTo(cx - 3, y - 8 + bob);
-        ctx.lineTo(cx + 3, y - 8 + bob);
-        ctx.lineTo(cx, y - 4 + bob);
+        ctx.moveTo(cx - 3.5, y - 10 + bob);
+        ctx.lineTo(cx + 3.5, y - 10 + bob);
+        ctx.lineTo(cx, y - 5 + bob);
         ctx.closePath();
         ctx.fill();
       }
 
       // 头顶纯白聊天气泡
       if (p.bubble && now < p.bubbleUntil) {
-        ctx.font = '600 10px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-        const tw = Math.min(130, ctx.measureText(p.bubble).width);
-        const bw = tw + 14, bh = 20;
-        const bx = Math.max(12, Math.min(468 - bw, cx - bw / 2));
-        const byTop = Math.max(6, y - bh - 8);
+        ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        const tw = Math.min(140, ctx.measureText(p.bubble).width);
+        const bw = tw + 16, bh = 22;
+        const bx = Math.max(12, Math.min(CW - 12 - bw, cx - bw / 2));
+        const byTop = Math.max(8, y - bh - 10);
 
         ctx.fillStyle = '#FFFFFF';
-        ctx.strokeStyle = '#E5E7EB';
+        ctx.strokeStyle = '#E2E8F0';
         ctx.lineWidth = 1;
-        drawRoundRect(ctx, bx, byTop, bw, bh, 8);
-        ctx.fill();
-        ctx.stroke();
+        drawRoundRect(ctx, bx, byTop, bw, bh, 9);
+        ctx.fill(); ctx.stroke();
 
         ctx.fillStyle = '#111827';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(p.bubble, bx + bw / 2, byTop + bh / 2 + 0.5, 126);
+        ctx.fillText(p.bubble, bx + bw / 2, byTop + bh / 2 + 0.5, 134);
       }
     });
 
-    // 10. 粒子
+    // 12. 粒子
     particles.forEach(pt => {
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
-      ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size / 2, 0, Math.PI * 2); ctx.fill();
     });
     ctx.globalAlpha = 1;
   }
@@ -710,17 +819,10 @@
     const lv = LEVELS[lvlIdx];
     root.querySelector('#scoop_lvl_pill').textContent = `第 ${lv.num} / 50 关 ▾`;
     root.querySelector('#scoop_hint').textContent = lv.hint;
-    const modeTag = root.querySelector('#scoop_mode_tag');
-    if (onlineMode && partner) {
-      modeTag.textContent = `联机 · ${partner.name} (${myRole === 0 ? '小梅' : '小科'})`;
-    } else {
-      modeTag.textContent = `单人双控 · ${activeSoloIdx === 0 ? '小梅(粉)' : '小科(蓝)'}`;
-    }
     const swapBtn = root.querySelector('#scoop_btn_swap');
     if (swapBtn) swapBtn.style.display = onlineMode ? 'none' : 'flex';
   }
 
-  // ========== 50 关选关面板 ==========
   function openLevelPicker() {
     doc.getElementById('scoop_lvl_ov')?.remove();
     const ov = doc.createElement('div'); ov.id = 'scoop_lvl_ov';
@@ -739,9 +841,7 @@
         </div>
       `;
       ov.querySelector('#scoop_lv_c').onclick = () => ov.remove();
-      ov.querySelector('#scoop_unlock_all').onclick = () => {
-        prog.unlocked = 50; saveProg(prog); renderGrid();
-      };
+      ov.querySelector('#scoop_unlock_all').onclick = () => { prog.unlocked = 50; saveProg(prog); renderGrid(); };
       const grid = ov.querySelector('#scoop_lv_grid');
       LEVELS.forEach((lv, i) => {
         const locked = i + 1 > prog.unlocked;
@@ -783,26 +883,26 @@
   }
 
   function injectCSS() {
-    if (doc.getElementById('sum_coop_v2_css')) return;
+    if (doc.getElementById('sum_coop_v3_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_coop_v2_css';
+    st.id = 'sum_coop_v3_css';
     st.textContent = `
       #sum_coop_full {
-        position: fixed; inset: 0; z-index: 999998; background: #F9FAFC;
+        position: fixed; inset: 0; z-index: 999998; background: #F8FAFC;
         display: flex; flex-direction: column; justify-content: space-between;
-        padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px calc(env(safe-area-inset-bottom, 0px) + 14px);
+        padding: calc(env(safe-area-inset-top, 0px) + 8px) 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
         font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
         box-sizing: border-box; user-select: none; -webkit-user-select: none;
       }
       .scoop-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }
       .scoop-icon-btn {
-        width: 34px; height: 34px; border-radius: 50%; border: 1px solid #ECEEF2;
-        background: #FFFFFF; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer;
+        width: 34px; height: 34px; border-radius: 50%; border: 1px solid #E2E8F0;
+        background: #FFFFFF; color: #334155; display: flex; align-items: center; justify-content: center; cursor: pointer;
       }
       .scoop-pill {
-        background: #FFFFFF; color: #111827; border: 1px solid #ECEEF2; border-radius: 99px;
-        padding: 6px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer;
-        box-shadow: 0 2px 6px rgba(17,24,39,.04);
+        background: #FFFFFF; color: #0F172A; border: 1px solid #E2E8F0; border-radius: 99px;
+        padding: 6px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+        box-shadow: 0 2px 6px rgba(15,23,42,.04);
       }
       .scoop-inv-btn {
         background: #18181B; color: #FFFFFF; border: none; border-radius: 99px;
@@ -810,44 +910,42 @@
       }
       .scoop-stage-wrap {
         flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 10px; min-height: 0; margin: 8px 0;
+        gap: 6px; min-height: 0; margin: 8px 0;
       }
       #scoop_canvas {
-        width: 100%; max-width: 560px; aspect-ratio: 16 / 9;
-        border-radius: 18px; border: 1px solid #E5E7EB;
-        box-shadow: 0 12px 32px rgba(17,24,39,0.08);
-        background: #FAFBFD; display: block;
+        height: 100%; max-height: 100%; max-width: 100%; aspect-ratio: 360 / 440;
+        border-radius: 20px; border: 1px solid #E2E8F0;
+        box-shadow: 0 12px 32px rgba(15,23,42,0.08);
+        background: #F8FAFC; display: block; object-fit: contain;
       }
-      .scoop-meta { text-align: center; }
-      .scoop-mode { font-size: 11px; color: #9CA3AF; margin-bottom: 2px; }
-      .scoop-hint { font-size: 12px; color: #4B5563; line-height: 1.4; }
+      .scoop-hint { font-size: 11.5px; color: #64748B; text-align: center; flex: none; }
 
       .scoop-chat-bar {
         display: flex; align-items: center; gap: 8px; background: #FFFFFF;
-        border: 1px solid #ECEEF2; border-radius: 99px; padding: 4px 5px 4px 14px;
-        box-shadow: 0 4px 14px rgba(17,24,39,.04); margin-bottom: 10px; flex: none;
+        border: 1px solid #E2E8F0; border-radius: 99px; padding: 3px 4px 3px 14px;
+        box-shadow: 0 4px 12px rgba(15,23,42,.04); margin-bottom: 8px; flex: none;
       }
       .scoop-chat-bar input {
-        flex: 1; border: none; background: transparent; font-size: 13px; color: #111827;
+        flex: 1; border: none; background: transparent; font-size: 12.5px; color: #111827;
         outline: none; min-width: 0; user-select: text; -webkit-user-select: text;
       }
       .scoop-chat-bar button {
-        width: 30px; height: 30px; border-radius: 50%; border: none;
+        width: 28px; height: 28px; border-radius: 50%; border: none;
         background: #18181B; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
       }
 
-      .scoop-pad { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 4px; flex: none; }
+      .scoop-pad { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; flex: none; }
       .scoop-dpad { display: flex; gap: 12px; }
       .scoop-rpad { display: flex; gap: 12px; align-items: center; }
       .scoop-key {
-        width: 56px; height: 56px; border-radius: 50%;
-        background: #FFFFFF; border: 1px solid #E5E7EB; color: #18181B;
-        box-shadow: 0 6px 16px rgba(17,24,39,0.07);
+        width: 54px; height: 54px; border-radius: 50%;
+        background: #FFFFFF; border: 1px solid #E2E8F0; color: #18181B;
+        box-shadow: 0 6px 14px rgba(15,23,42,0.06);
         display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: none;
       }
-      .scoop-key:active { background: #F3F4F6; transform: scale(0.94); }
-      .scoop-key.jump { width: 62px; height: 62px; background: #18181B; border-color: #18181B; color: #FFFFFF; }
-      .scoop-key.swap { width: 46px; height: 46px; background: #FFF1F2; border-color: #FECDD3; color: #E11D48; }
+      .scoop-key:active { background: #F1F5F9; transform: scale(0.94); }
+      .scoop-key.jump { width: 58px; height: 58px; background: #18181B; border-color: #18181B; color: #FFFFFF; }
+      .scoop-key.swap { width: 44px; height: 44px; background: #FFF1F2; border-color: #FECDD3; color: #E11D48; }
     `;
     doc.head.appendChild(st);
   }
@@ -893,11 +991,8 @@
       </div>
 
       <div class="scoop-stage-wrap">
-        <canvas id="scoop_canvas" width="480" height="270"></canvas>
-        <div class="scoop-meta">
-          <div id="scoop_mode_tag" class="scoop-mode"></div>
-          <div id="scoop_hint" class="scoop-hint"></div>
-        </div>
+        <canvas id="scoop_canvas" width="${CW}" height="${CH}"></canvas>
+        <div id="scoop_hint" class="scoop-hint"></div>
       </div>
 
       <div class="scoop-chat-bar">
