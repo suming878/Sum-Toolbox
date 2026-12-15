@@ -1828,92 +1828,153 @@
 
   win.setInterval(syncPillState, 200);
 })();
-// ========== Sum私聊外观设置补丁：气泡颜色 + 字体与气泡大小调节 (v1.0) ==========
+// ========== Sum私聊全功能设置补丁 v2.0（修复气泡改色 / 聊天壁纸 / 圆角 / 开关 / 导出记录） ==========
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_chat_style_cfg_v1) return;
-  win.__st_sum_chat_style_cfg_v1 = true;
+  if (win.__st_sum_chat_style_cfg_v2) return;
+  win.__st_sum_chat_style_cfg_v2 = true;
 
-  const K_CFG = 'st_sum_chat_style_cfg_v1';
+  const K_CFG = 'st_sum_chat_style_cfg_v2';
+  const K_BG_IMG = 'st_sum_chat_bg_img_v2';
   const DEFAULT_CFG = {
     fontSize: 13,
+    radius: 20,
     meBg: '#262626',
-    themBg: '#EFEFEF'
+    themBg: '#EFEFEF',
+    chatBg: '#FFFFFF',
+    showTime: false,
+    showMyAv: false
   };
 
   function loadCfg() {
     try { return Object.assign({}, DEFAULT_CFG, JSON.parse(win.localStorage.getItem(K_CFG) || '{}')); }
     catch (e) { return { ...DEFAULT_CFG }; }
   }
-  function saveCfg(cfg) {
-    try { win.localStorage.setItem(K_CFG, JSON.stringify(cfg)); } catch (e) {}
+  function saveCfg(c) {
+    try { win.localStorage.setItem(K_CFG, JSON.stringify(c)); } catch (e) {}
+  }
+  function getBgImg() {
+    try { return win.localStorage.getItem(K_BG_IMG) || ''; } catch (e) { return ''; }
+  }
+  function setBgImg(url) {
+    try {
+      if (url) win.localStorage.setItem(K_BG_IMG, url);
+      else win.localStorage.removeItem(K_BG_IMG);
+    } catch (e) { win.alert('图片太大无法保存，请换一张小一点的图'); }
   }
 
-  // 根据背景色亮度自动决定黑字还是白字
   function getContrastText(hex) {
     const c = (hex || '#262626').replace('#', '');
     if (c.length !== 6) return '#FFFFFF';
-    const r = parseInt(c.slice(0, 2), 16);
-    const g = parseInt(c.slice(2, 4), 16);
-    const b = parseInt(c.slice(4, 6), 16);
-    const lum = (0.299 * r + 0.587 * g + 0.114 * b);
-    return lum > 165 ? '#111827' : '#FFFFFF';
+    const r = parseInt(c.slice(0, 2), 16), g = parseInt(c.slice(2, 4), 16), b = parseInt(c.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 165 ? '#111827' : '#FFFFFF';
   }
 
   let cfg = loadCfg();
 
   function applyCustomCSS() {
-    let st = doc.getElementById('sum_chat_custom_style_v1');
-    if (!st) {
-      st = doc.createElement('style');
-      st.id = 'sum_chat_custom_style_v1';
-      doc.head.appendChild(st);
-    }
+    let st = doc.getElementById('sum_chat_custom_style_v2');
+    if (st) st.remove();
+    st = doc.createElement('style');
+    st.id = 'sum_chat_custom_style_v2';
+
     const fs = Number(cfg.fontSize) || 13;
+    const rad = Number(cfg.radius) || 20;
     const padV = Math.max(6, Math.round(fs * 0.54));
     const padH = Math.max(10, Math.round(fs * 0.92));
     const meTxt = getContrastText(cfg.meBg);
     const themTxt = getContrastText(cfg.themBg);
+    const bgImg = getBgImg();
+
+    const bgRule = bgImg
+      ? `background: url("${bgImg}") center/cover no-repeat !important;`
+      : `background: ${cfg.chatBg || '#FFFFFF'} !important;`;
 
     st.textContent = `
-      #sum_fr_msg_box > div.ig-row > div:last-child > div:first-child {
+      body #st_sum_modal #sum_fr_msg_box {
+        ${bgRule}
+      }
+      body #st_sum_modal #sum_fr_msg_box > div.ig-row > div:last-child > div:first-child {
         font-size: ${fs}px !important;
         padding: ${padV}px ${padH}px !important;
         line-height: 1.42 !important;
+        border-radius: ${rad}px !important;
       }
-      #sum_fr_msg_box > div.ig-me > div:last-child > div:first-child {
+      /* 提高优先级彻底压过 Ins 默认色 */
+      body #st_sum_modal #sum_fr_msg_box > div.ig-me > div:last-child > div:first-child {
         background: ${cfg.meBg} !important;
         color: ${meTxt} !important;
       }
-      #sum_fr_msg_box > div.ig-them > div:last-child > div:first-child {
+      body #st_sum_modal #sum_fr_msg_box > div.ig-them > div:last-child > div:first-child {
         background: ${cfg.themBg} !important;
         color: ${themTxt} !important;
       }
-      /* 保持图片气泡透明无内边距 */
-      #sum_fr_msg_box > div.ig-row > div:last-child > div[data-sum-img-parsed="1"] {
+      body #st_sum_modal #sum_fr_msg_box > div.ig-row > div:last-child > div[data-sum-img-parsed="1"] {
         padding: 0 !important;
         background: transparent !important;
+        border-radius: 14px !important;
       }
+      ${cfg.showTime ? `
+        body #st_sum_modal #sum_fr_msg_box > div.ig-row > div:last-child > span {
+          display: block !important;
+          font-size: 9.5px !important;
+          color: #9CA3AF !important;
+          margin-top: 3px !important;
+        }
+      ` : ''}
+      ${cfg.showMyAv ? `
+        body #st_sum_modal #sum_fr_msg_box > div.ig-me > div:first-child {
+          display: flex !important;
+          width: 28px !important;
+          height: 28px !important;
+          border-radius: 50% !important;
+          margin-top: 0 !important;
+        }
+        body #st_sum_modal #sum_fr_msg_box > div.ig-me.ig-hide-av > div:first-child {
+          visibility: hidden !important;
+        }
+      ` : ''}
     `;
+    doc.head.appendChild(st);
   }
   applyCustomCSS();
 
+  function compressWallpaper(file, cb) {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 900;
+        const sc = Math.min(maxSide / img.width, maxSide / img.height, 1);
+        const cv = doc.createElement('canvas');
+        cv.width = Math.round(img.width * sc);
+        cv.height = Math.round(img.height * sc);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        cb(cv.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  }
+
   const ME_PRESETS = ['#262626', '#3B82F6', '#EC4899', '#10B981', '#8B5CF6', '#D6CCC2'];
   const THEM_PRESETS = ['#EFEFEF', '#F5F3EF', '#EFF6FF', '#FDF2F8', '#ECFDF5', '#FFFFFF'];
+  const BG_PRESETS = ['#FFFFFF', '#F4F5F7', '#FAF8F5', '#FFF7FA', '#F2F7F4'];
 
   function openStyleSheet() {
     const modal = doc.getElementById('st_sum_modal');
     if (!modal) return;
     doc.getElementById('sum_style_sheet_ov')?.remove();
 
+    const hasBgImg = !!getBgImg();
     const ov = doc.createElement('div');
     ov.id = 'sum_style_sheet_ov';
-    ov.style.cssText = 'position:absolute;inset:0;z-index:99;background:rgba(0,0,0,.38);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;';
+    ov.style.cssText = 'position:absolute;inset:0;z-index:99;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;';
     ov.innerHTML = `
-      <div id="sum_style_sheet" style="width:100%;background:#FFF;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;box-sizing:border-box;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:15px;font-weight:700;color:#111827;">气泡与字体设置</span>
+      <div style="width:100%;max-height:80%;background:#FFF;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;box-sizing:border-box;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex:none;">
+          <span style="font-size:15.5px;font-weight:700;color:#111827;">聊天外观与设置</span>
           <div style="display:flex;gap:8px;">
             <button id="sum_st_reset" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 11px;font-size:11.5px;cursor:pointer;">重置</button>
             <button id="sum_st_done" style="background:#18181B;color:#FFF;border:none;border-radius:99px;padding:5px 13px;font-size:11.5px;font-weight:600;cursor:pointer;">完成</button>
@@ -1922,13 +1983,19 @@
 
         <div style="display:flex;flex-direction:column;gap:6px;">
           <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#374151;font-weight:600;">
-            <span>字体与气泡大小</span>
-            <span id="sum_st_fs_val" style="color:#6B7280;font-weight:500;">${cfg.fontSize}px</span>
+            <span>字体与气泡大小</span><span id="sum_st_fs_val" style="color:#6B7280;">${cfg.fontSize}px</span>
           </div>
           <input id="sum_st_fs_range" type="range" min="11" max="16" step="0.5" value="${cfg.fontSize}" style="width:100%;accent-color:#18181B;">
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#374151;font-weight:600;">
+            <span>气泡圆角</span><span id="sum_st_rad_val" style="color:#6B7280;">${cfg.radius}px</span>
+          </div>
+          <input id="sum_st_rad_range" type="range" min="8" max="22" step="1" value="${cfg.radius}" style="width:100%;accent-color:#18181B;">
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:7px;">
           <span style="font-size:12.5px;color:#374151;font-weight:600;">我的气泡颜色</span>
           <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
             ${ME_PRESETS.map(c => `<div class="sum-c-dot" data-target="meBg" data-c="${c}" style="width:26px;height:26px;border-radius:50%;background:${c};border:2px solid ${cfg.meBg.toLowerCase() === c.toLowerCase() ? '#111827' : 'rgba(0,0,0,.08)'};cursor:pointer;box-sizing:border-box;"></div>`).join('')}
@@ -1936,13 +2003,40 @@
           </div>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;flex-direction:column;gap:7px;">
           <span style="font-size:12.5px;color:#374151;font-weight:600;">对方气泡颜色</span>
           <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
             ${THEM_PRESETS.map(c => `<div class="sum-c-dot" data-target="themBg" data-c="${c}" style="width:26px;height:26px;border-radius:50%;background:${c};border:2px solid ${cfg.themBg.toLowerCase() === c.toLowerCase() ? '#111827' : 'rgba(0,0,0,.1)'};cursor:pointer;box-sizing:border-box;"></div>`).join('')}
             <input id="sum_st_them_pick" type="color" value="${cfg.themBg}" style="width:28px;height:28px;border:none;background:transparent;padding:0;cursor:pointer;">
           </div>
         </div>
+
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:12.5px;color:#374151;font-weight:600;">聊天背景 / 壁纸</span>
+            <div style="display:flex;gap:6px;">
+              <button id="sum_st_up_bg" style="background:#F3F4F6;color:#111827;border:none;border-radius:8px;padding:4px 9px;font-size:11px;cursor:pointer;">选相册壁纸</button>
+              ${hasBgImg ? `<button id="sum_st_del_bg" style="background:#FEF2F2;color:#DC2626;border:none;border-radius:8px;padding:4px 9px;font-size:11px;cursor:pointer;">清除壁纸</button>` : ''}
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
+            ${BG_PRESETS.map(c => `<div class="sum-c-dot" data-target="chatBg" data-c="${c}" style="width:26px;height:26px;border-radius:50%;background:${c};border:2px solid ${!hasBgImg && cfg.chatBg.toLowerCase() === c.toLowerCase() ? '#111827' : 'rgba(0,0,0,.12)'};cursor:pointer;box-sizing:border-box;"></div>`).join('')}
+          </div>
+          <input id="sum_st_bg_file" type="file" accept="image/*" style="display:none;">
+        </div>
+
+        <div style="background:#F7F8FA;border-radius:14px;padding:4px 12px;display:flex;flex-direction:column;">
+          <label style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #ECEEF2;font-size:13px;color:#111827;cursor:pointer;">
+            <span>显示每条消息时间</span>
+            <input id="sum_st_sw_time" type="checkbox" ${cfg.showTime ? 'checked' : ''} style="width:18px;height:18px;accent-color:#18181B;">
+          </label>
+          <label style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;font-size:13px;color:#111827;cursor:pointer;">
+            <span>显示我方头像</span>
+            <input id="sum_st_sw_av" type="checkbox" ${cfg.showMyAv ? 'checked' : ''} style="width:18px;height:18px;accent-color:#18181B;">
+          </label>
+        </div>
+
+        <button id="sum_st_export" style="width:100%;background:#F3F4F6;color:#111827;border:none;border-radius:12px;padding:10px 0;font-size:12.5px;font-weight:600;cursor:pointer;">一键复制当前聊天记录</button>
       </div>
     `;
     modal.appendChild(ov);
@@ -1951,43 +2045,72 @@
     ov.querySelector('#sum_st_done').onclick = () => ov.remove();
     ov.querySelector('#sum_st_reset').onclick = () => {
       cfg = { ...DEFAULT_CFG };
+      setBgImg('');
       saveCfg(cfg); applyCustomCSS(); openStyleSheet();
     };
 
-    const fsRange = ov.querySelector('#sum_st_fs_range');
-    const fsVal = ov.querySelector('#sum_st_fs_val');
-    fsRange.oninput = (e) => {
+    ov.querySelector('#sum_st_fs_range').oninput = (e) => {
       cfg.fontSize = Number(e.target.value);
-      fsVal.textContent = `${cfg.fontSize}px`;
+      ov.querySelector('#sum_st_fs_val').textContent = `${cfg.fontSize}px`;
+      saveCfg(cfg); applyCustomCSS();
+    };
+    ov.querySelector('#sum_st_rad_range').oninput = (e) => {
+      cfg.radius = Number(e.target.value);
+      ov.querySelector('#sum_st_rad_val').textContent = `${cfg.radius}px`;
       saveCfg(cfg); applyCustomCSS();
     };
 
     ov.querySelectorAll('.sum-c-dot').forEach(dot => {
       dot.onclick = () => {
-        cfg[dot.dataset.target] = dot.dataset.c;
+        const t = dot.dataset.target;
+        if (t === 'chatBg') setBgImg('');
+        cfg[t] = dot.dataset.c;
         saveCfg(cfg); applyCustomCSS(); openStyleSheet();
       };
     });
-    ov.querySelector('#sum_st_me_pick').oninput = (e) => {
-      cfg.meBg = e.target.value; saveCfg(cfg); applyCustomCSS();
+    ov.querySelector('#sum_st_me_pick').oninput = (e) => { cfg.meBg = e.target.value; saveCfg(cfg); applyCustomCSS(); };
+    ov.querySelector('#sum_st_them_pick').oninput = (e) => { cfg.themBg = e.target.value; saveCfg(cfg); applyCustomCSS(); };
+
+    const bgFile = ov.querySelector('#sum_st_bg_file');
+    ov.querySelector('#sum_st_up_bg').onclick = () => bgFile.click();
+    bgFile.onchange = (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      compressWallpaper(f, (u) => { setBgImg(u); applyCustomCSS(); openStyleSheet(); });
     };
-    ov.querySelector('#sum_st_them_pick').oninput = (e) => {
-      cfg.themBg = e.target.value; saveCfg(cfg); applyCustomCSS();
+    const delBg = ov.querySelector('#sum_st_del_bg');
+    if (delBg) delBg.onclick = () => { setBgImg(''); applyCustomCSS(); openStyleSheet(); };
+
+    ov.querySelector('#sum_st_sw_time').onchange = (e) => { cfg.showTime = e.target.checked; saveCfg(cfg); applyCustomCSS(); };
+    ov.querySelector('#sum_st_sw_av').onchange = (e) => { cfg.showMyAv = e.target.checked; saveCfg(cfg); applyCustomCSS(); };
+
+    ov.querySelector('#sum_st_export').onclick = () => {
+      const box = doc.getElementById('sum_fr_msg_box');
+      const fname = doc.getElementById('sum_chat_fname')?.textContent || '好友';
+      if (!box) return;
+      const lines = [];
+      Array.from(box.children).forEach(r => {
+        if (r.classList.contains('sfr-chat-empty')) return;
+        const who = r.classList.contains('ig-me') ? '我' : fname;
+        const bbl = r.lastElementChild?.firstElementChild;
+        const txt = bbl?.dataset.sumImgParsed === '1' ? '[图片]' : (bbl?.textContent || '').trim();
+        if (txt) lines.push(`${who}: ${txt}`);
+      });
+      const out = lines.join('\n') || '暂无聊天记录';
+      try { win.navigator.clipboard.writeText(out); win.alert(`已复制 ${lines.length} 条聊天记录`); }
+      catch (e) { win.prompt('请手动全选复制：', out); }
     };
   }
 
-  // 自动在私聊右上角「⋯」菜单里注入「气泡与字体设置」选项
+  // 在私聊右上角「⋯」菜单注入入口，并确保样式始终在最底端生效
   win.setInterval(() => {
     const pop = doc.getElementById('sum_fr_menu_pop');
-    if (pop && !doc.getElementById('sum_fr_m_style')) {
+    if (pop && !doc.getElementById('sum_fr_m_style_v2')) {
+      doc.getElementById('sum_fr_m_style')?.remove();
       const btn = doc.createElement('button');
-      btn.id = 'sum_fr_m_style';
+      btn.id = 'sum_fr_m_style_v2';
       btn.className = 'sfr-menu-item';
-      btn.textContent = '气泡与字体设置';
-      btn.onclick = () => {
-        pop.style.display = 'none';
-        openStyleSheet();
-      };
+      btn.textContent = '聊天外观与设置';
+      btn.onclick = () => { pop.style.display = 'none'; openStyleSheet(); };
       pop.insertBefore(btn, pop.firstChild);
     }
   }, 300);
