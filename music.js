@@ -1,11 +1,11 @@
 // ==========================================================================
-// 🎵 【Sum工具箱独立模块：music.js v3.1 · 纯白 iPod Classic + 极简底部栏 + 网易云导入】
+// 【Sum工具箱独立模块：music.js v3.2 · 纯白 iPod + 和Char/好友听歌 + 头像气泡聊天 + 网易云UID导入】
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_music_v31) return;
-  win.__st_sum_music_v31 = true;
+  if (win.__st_sum_music_v32) return;
+  win.__st_sum_music_v32 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PLAYLIST = 'st_sum_music_playlist_v3';
@@ -15,6 +15,7 @@
 
   const lsGet = k => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { win.localStorage.setItem(k, v); } catch (e) {} };
+  const getCtx = () => (win.SillyTavern && typeof win.SillyTavern.getContext === 'function') ? win.SillyTavern.getContext() : null;
   const myId = lsGet(K_MY_ID) || `sum-${Math.random().toString(36).slice(2, 6)}`;
 
   const loadList = () => { try { return JSON.parse(lsGet(K_PLAYLIST) || '[]'); } catch (e) { return []; } };
@@ -64,7 +65,8 @@
     chatFill: `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.5 1.3 4.8 3.4 6.3-.2 1.2-.8 2.4-1.4 3.1 1.6-.1 3.3-.7 4.4-1.4 1.1.3 2.3.5 3.6.5 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></svg>`,
     chatLine: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`,
     heart: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`,
-    plus: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`
+    plus: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`,
+    send: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>`
   };
 
   let audio = doc.getElementById('st_sum_global_audio');
@@ -78,6 +80,7 @@
 
   let client = null, curRoom = '', partner = null, isRemote = false, loopOne = false, liked = false;
   let curTrack = { title: '未播放歌曲', artist: '点右下角导入网易云歌单', cover: '', url: '' };
+  let myBubbleTimer = null, partnerBubbleTimer = null;
 
   function loadMQTT(cb) {
     if (win.mqtt) return cb();
@@ -96,7 +99,7 @@
     if (client) return;
     loadMQTT(() => {
       client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-        clientId: `sum_mu31_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+        clientId: `sum_mu32_${myId}_${Math.random().toString(16).slice(2, 6)}`,
         clean: true, keepalive: 30, reconnectPeriod: 3000
       });
       client.on('connect', () => {
@@ -109,6 +112,10 @@
           if (!d || d.from === myId) return;
           if (topic === `${INV_PRE}${myId}`) { showInvitePopup(d); return; }
           if (topic === `${TOPIC_PRE}${curRoom}`) {
+            if (d.action === 'bubble' && d.text) {
+              showAvatarBubble('partner', d.text);
+              return;
+            }
             if (partner && d.from === partner.id) partner.joined = true;
             if (d.action === 'join') { broadcastState('sync'); updateUI(); return; }
             applyRemoteState(d);
@@ -120,7 +127,7 @@
   initMQTT();
 
   function broadcastState(action = 'sync') {
-    if (!client || !client.connected || !curRoom || isRemote) return;
+    if (!client || !client.connected || !curRoom || isRemote || (partner && partner.isChar)) return;
     const payload = {
       from: myId, action,
       title: curTrack.title, artist: curTrack.artist || '', cover: curTrack.cover || '', url: curTrack.url,
@@ -145,23 +152,79 @@
     }
   }
 
-  function bindPartnerRoom(fr, sendInvite = false) {
-    if (!fr || !fr.id) return;
-    const nextRoom = [myId, fr.id].sort().join('_');
-    if (curRoom && curRoom !== nextRoom && client && client.connected) client.unsubscribe(`${TOPIC_PRE}${curRoom}`);
-    partner = { id: fr.id, name: fr.name || fr.id, avatar: fr.avatar || '', joined: !sendInvite };
-    curRoom = nextRoom;
-    if (client && client.connected) {
-      client.subscribe(`${TOPIC_PRE}${curRoom}`);
-      if (sendInvite) {
-        client.publish(`${INV_PRE}${fr.id}`, JSON.stringify({
-          from: myId, name: myProfile.name || '好友', room: curRoom, track: curTrack.title, ts: Date.now()
-        }), { qos: 0 });
-      } else {
-        broadcastState('join');
+  function bindPartner(p, sendInvite = false) {
+    if (!p || !p.id) return;
+    if (curRoom && client && client.connected) client.unsubscribe(`${TOPIC_PRE}${curRoom}`);
+    partner = { id: p.id, name: p.name || p.id, avatar: p.avatar || '', isChar: !!p.isChar, joined: !!p.isChar || !sendInvite };
+
+    if (partner.isChar) {
+      curRoom = '';
+      showAvatarBubble('partner', `在听《${curTrack.title}》吗？`);
+    } else {
+      curRoom = [myId, partner.id].sort().join('_');
+      if (client && client.connected) {
+        client.subscribe(`${TOPIC_PRE}${curRoom}`);
+        if (sendInvite) {
+          client.publish(`${INV_PRE}${partner.id}`, JSON.stringify({
+            from: myId, name: myProfile.name || '好友', room: curRoom, track: curTrack.title, ts: Date.now()
+          }), { qos: 0 });
+        } else {
+          broadcastState('join');
+        }
       }
     }
     updateUI();
+  }
+
+  // 在头像下方显示聊天气泡
+  function showAvatarBubble(who, text, keepMs = 9000) {
+    const el = doc.getElementById(who === 'me' ? 'smu_my_bbl' : 'smu_p_bbl');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    if (who === 'me') {
+      win.clearTimeout(myBubbleTimer);
+      myBubbleTimer = win.setTimeout(() => el.classList.remove('show'), keepMs);
+    } else {
+      win.clearTimeout(partnerBubbleTimer);
+      partnerBubbleTimer = win.setTimeout(() => el.classList.remove('show'), keepMs);
+    }
+  }
+
+  // 发送听歌气泡消息（好友走云端同步，Char 走酒馆 AI 回复）
+  async function sendBubbleMsg(text) {
+    const clean = (text || '').trim();
+    if (!clean) return;
+    showAvatarBubble('me', clean);
+
+    if (!partner) return;
+    if (!partner.isChar) {
+      if (client && client.connected && curRoom) {
+        try {
+          client.publish(`${TOPIC_PRE}${curRoom}`, JSON.stringify({ from: myId, action: 'bubble', text: clean, ts: Date.now() }), { qos: 0 });
+        } catch (e) {}
+      }
+      return;
+    }
+
+    // 和 Char 听歌：调用酒馆静默生成一句符合人设的短回复
+    showAvatarBubble('partner', '...', 25000);
+    const ctx = getCtx();
+    try {
+      if (ctx && typeof ctx.generateQuietPrompt === 'function') {
+        const prompt = `你现在是${partner.name}，正在和${myProfile.name || '用户'}戴着耳机一起听歌，当前播放的歌曲是《${curTrack.title}》（歌手：${curTrack.artist || '未知'}）。对方刚对你耳语说：「${clean}」。请直接以${partner.name}的口吻简短回复一句话（不超过28个字，自然亲密，不要加引号或括号动作描写）。`;
+        const reply = await ctx.generateQuietPrompt({ quietPrompt: prompt });
+        const finalTxt = String(reply || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim().slice(0, 60);
+        if (finalTxt) {
+          showAvatarBubble('partner', finalTxt, 12000);
+          return;
+        }
+      }
+    } catch (e) {}
+
+    // 兜底轻量回复（当酒馆未连接 API 时）
+    const fallbacks = ['这首歌挺好听的。', '嗯，我在听呢。', '跟你一起听很舒服。', '这句旋律我挺喜欢的。'];
+    showAvatarBubble('partner', fallbacks[Math.floor(Math.random() * fallbacks.length)], 9000);
   }
 
   audio.addEventListener('ended', () => {
@@ -192,9 +255,9 @@
   }
 
   function injectCSS() {
-    if (doc.getElementById('sum_music_v31_css')) return;
+    if (doc.getElementById('sum_music_v32_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_music_v31_css';
+    st.id = 'sum_music_v32_css';
     st.textContent = `
       #sum_music_full {
         position: fixed; inset: 0; z-index: 999998; background: #F9FAFC;
@@ -206,8 +269,11 @@
       .smu-top { display: flex; align-items: center; justify-content: space-between; flex: none; }
       .smu-icon-btn { width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer; }
       .smu-star-pill { display: inline-flex; align-items: center; gap: 5px; background: #EFF1F5; border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 700; color: #374151; }
-      .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; margin-top: -6px; }
-      .smu-av-pair { display: flex; align-items: center; justify-content: center; gap: 16px; }
+
+      /* 顶部双人头像 + 头像正下方聊天气泡 */
+      .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; margin-top: -6px; position: relative; z-index: 5; }
+      .smu-av-pair { display: flex; align-items: flex-start; justify-content: center; gap: 22px; }
+      .smu-av-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
       .smu-av {
         width: 54px; height: 54px; border-radius: 50%; background: #F3F4F6;
         border: 2.5px solid #FFF; overflow: hidden; display: flex; align-items: center; justify-content: center;
@@ -215,12 +281,27 @@
       }
       .smu-av.dashed { border: 1.6px dashed #D1D5DB; box-shadow: none; background: #FFF; }
       .smu-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .smu-bbl {
+        position: absolute; top: 62px; left: 50%; transform: translateX(-50%) translateY(-4px) scale(0.92);
+        min-width: 44px; max-width: 148px; width: max-content;
+        background: #FFFFFF; color: #1F2937; border: 1px solid #ECEEF2;
+        border-radius: 13px; padding: 6px 10px; font-size: 11.5px; line-height: 1.38;
+        box-shadow: 0 6px 18px rgba(17, 24, 39, 0.09); text-align: center;
+        word-break: break-word; opacity: 0; pointer-events: none; z-index: 12;
+        transition: opacity 0.22s ease, transform 0.24s cubic-bezier(.22, 1, .36, 1);
+      }
+      .smu-bbl::before {
+        content: ''; position: absolute; top: -5px; left: 50%; transform: translateX(-50%) rotate(45deg);
+        width: 8px; height: 8px; background: #FFFFFF;
+        border-left: 1px solid #ECEEF2; border-top: 1px solid #ECEEF2;
+      }
+      .smu-bbl.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
       .smu-dur { font-size: 12px; color: #9CA3AF; letter-spacing: .2px; }
 
       /* 纯白复古 iPod Classic 机身 */
       .smu-ipod-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 6px 0; }
       .smu-ipod {
-        width: 212px; height: 326px; border-radius: 22px;
+        width: 210px; height: 320px; border-radius: 22px;
         background: linear-gradient(145deg, #FFFFFF 0%, #F4F5F7 100%);
         border: 1px solid #E5E7EB;
         box-shadow: 0 22px 44px rgba(17, 24, 39, 0.11), inset 0 2px 3px #FFFFFF, inset 0 -3px 6px rgba(0, 0, 0, 0.04);
@@ -228,7 +309,7 @@
         box-sizing: border-box;
       }
       .smu-lcd {
-        width: 100%; height: 124px; border-radius: 7px; background: #FFFFFF;
+        width: 100%; height: 122px; border-radius: 7px; background: #FFFFFF;
         border: 2px solid #27272A; box-shadow: inset 0 1px 4px rgba(0,0,0,.14);
         display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
       }
@@ -242,7 +323,7 @@
       .smu-bat i { display: block; width: 80%; height: 100%; background: #22C55E; }
       .smu-lcd-main { flex: 1; display: flex; align-items: center; gap: 8px; padding: 8px; min-height: 0; }
       .smu-lcd-cov {
-        width: 58px; height: 58px; border-radius: 3px; background: #F3F4F6;
+        width: 56px; height: 56px; border-radius: 3px; background: #F3F4F6;
         overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center;
         color: #9CA3AF; box-shadow: 0 2px 6px rgba(0,0,0,.1);
       }
@@ -254,9 +335,8 @@
       .smu-lcd-prog { flex: 1; height: 5px; background: #E5E7EB; border-radius: 2px; overflow: hidden; }
       .smu-lcd-prog-fill { height: 100%; width: 0%; background: linear-gradient(180deg, #60A5FA 0%, #2563EB 100%); }
 
-      /* iPod 圆形转盘（纯 SVG 图标，零 Emoji） */
       .smu-wheel {
-        width: 140px; height: 140px; border-radius: 50%; background: #ECEEF2;
+        width: 138px; height: 138px; border-radius: 50%; background: #ECEEF2;
         border: 1px solid #E2E4E9; position: relative;
         display: flex; align-items: center; justify-content: center;
         box-shadow: inset 0 2px 5px rgba(0,0,0,.04);
@@ -276,8 +356,17 @@
         border: 1px solid #E5E7EB; box-shadow: inset 0 1px 3px rgba(0,0,0,.05); cursor: pointer;
       }
 
-      /* 精致极简底部播放区 */
-      .smu-bottom { flex: none; display: flex; flex-direction: column; gap: 14px; }
+      /* 底部播放区 + 聊天气泡输入条 */
+      .smu-bottom { flex: none; display: flex; flex-direction: column; gap: 12px; }
+      .smu-chat-bar {
+        display: none; align-items: center; gap: 8px; background: #FFFFFF;
+        border: 1px solid #ECEEF2; border-radius: 99px; padding: 4px 5px 4px 14px;
+        box-shadow: 0 4px 14px rgba(17,24,39,.05);
+      }
+      .smu-chat-bar.open { display: flex; }
+      .smu-chat-bar input { flex: 1; border: none; background: transparent; font-size: 13px; color: #111827; outline: none; min-width: 0; }
+      .smu-chat-bar button { width: 30px; height: 30px; border-radius: 50%; border: none; background: #18181B; color: #FFF; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+
       .smu-info-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .smu-info-l { min-width: 0; flex: 1; }
       .smu-title-line { display: flex; align-items: center; gap: 6px; }
@@ -287,7 +376,6 @@
       .smu-info-r { display: flex; align-items: center; gap: 12px; flex: none; }
       .smu-chat-fab { width: 38px; height: 38px; border-radius: 50%; background: #ECEEF2; color: #4B5563; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 
-      /* 自定义极细进度条（彻底替代丑陋原生滑块） */
       .smu-seek-box { display: flex; flex-direction: column; gap: 6px; }
       .smu-prog-wrap { position: relative; height: 18px; display: flex; align-items: center; }
       .smu-prog-track { position: relative; width: 100%; height: 3px; background: #E5E7EB; border-radius: 99px; }
@@ -303,7 +391,6 @@
       .smu-ctrls { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; color: #27272A; }
       .smu-ctrls button { background: transparent; border: none; color: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 6px; }
 
-      /* 最底部极简切换胶囊 */
       .smu-foot-bar { display: flex; align-items: center; justify-content: center; position: relative; padding-top: 2px; }
       .smu-seg {
         display: inline-flex; align-items: center; background: #FFFFFF;
@@ -319,6 +406,9 @@
 
       .smu-sheet-ov { position: fixed; inset: 0; z-index: 999999; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
       .smu-sheet { width: 100%; max-height: 80%; background: #FFF; border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom,0px)); display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; overflow-y: auto; }
+      .smu-tab-row { display: flex; gap: 8px; background: #F4F5F7; padding: 3px; border-radius: 12px; }
+      .smu-tab-btn { flex: 1; border: none; background: transparent; color: #6B7280; padding: 7px 0; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+      .smu-tab-btn.active { background: #FFFFFF; color: #111827; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
       #sum_mu_inv_banner {
         position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%);
         width: calc(100% - 24px); max-width: 400px; z-index: 9999999;
@@ -347,45 +437,118 @@
       `;
       doc.body.appendChild(el);
       el.querySelector('#smu_inv_ign').onclick = () => el.remove();
-      el.querySelector('#smu_inv_acc').onclick = () => { el.remove(); bindPartnerRoom(fr, false); openMusicFull(); };
+      el.querySelector('#smu_inv_acc').onclick = () => { el.remove(); bindPartner(fr, false); openMusicFull(); };
       win.setTimeout(() => el.remove(), 12000);
     });
   }
 
-  function openFriendPicker() {
+  // 选择一起听歌对象：支持「好友」和「角色 (Char)」
+  function openPartnerPicker() {
     syncFromIDB(() => {
       doc.getElementById('sum_mu_picker_ov')?.remove();
+      let pickTab = 'friends';
       const ov = doc.createElement('div'); ov.id = 'sum_mu_picker_ov'; ov.className = 'smu-sheet-ov';
-      ov.innerHTML = `<div class="smu-sheet"><div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:15px;font-weight:700;color:#111827;">邀请好友一起听</span><button id="smu_pk_close" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">关闭</button></div><div id="smu_pk_list" style="display:flex;flex-direction:column;gap:8px;"></div></div>`;
+      ov.innerHTML = `
+        <div class="smu-sheet">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:15px;font-weight:700;color:#111827;">选择一起听歌对象</span>
+            <button id="smu_pk_close" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">关闭</button>
+          </div>
+          <div class="smu-tab-row">
+            <button id="smu_tb_fr" class="smu-tab-btn active">好友</button>
+            <button id="smu_tb_ch" class="smu-tab-btn">角色 (Char)</button>
+          </div>
+          <div id="smu_pk_list" style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;"></div>
+        </div>
+      `;
       doc.body.appendChild(ov);
       ov.onclick = e => { if (e.target === ov) ov.remove(); };
       ov.querySelector('#smu_pk_close').onclick = () => ov.remove();
+
       const box = ov.querySelector('#smu_pk_list');
-      if (!friendsCache.length) { box.innerHTML = '<div style="text-align:center;color:#9CA3AF;font-size:12.5px;padding:20px 0;">还没有好友</div>'; return; }
-      friendsCache.forEach(fr => {
-        const row = doc.createElement('div');
-        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#F7F8FA;border-radius:14px;';
-        row.innerHTML = `<div style="display:flex;align-items:center;gap:10px;min-width:0;"><div style="width:36px;height:36px;border-radius:50%;background:#E5E7EB;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#4B5563;">${fr.avatar ? `<img src="${fr.avatar}" style="width:100%;height:100%;object-fit:cover;">` : (fr.name || '友').slice(0, 1)}</div><span style="font-size:13.5px;font-weight:600;color:#111827;">${fr.name}</span></div><button style="background:#18181B;color:#FFF;border:none;border-radius:99px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">邀请</button>`;
-        row.querySelector('button').onclick = () => {
-          bindPartnerRoom(fr, true); ov.remove();
-          if (win.toastr) win.toastr.info(`已向「${fr.name}」发送听歌邀请`, 'Sum好友联机');
-        };
-        box.appendChild(row);
-      });
+      const renderTab = () => {
+        ov.querySelector('#smu_tb_fr').classList.toggle('active', pickTab === 'friends');
+        ov.querySelector('#smu_tb_ch').classList.toggle('active', pickTab === 'chars');
+        box.innerHTML = '';
+
+        if (pickTab === 'friends') {
+          if (!friendsCache.length) { box.innerHTML = '<div style="text-align:center;color:#9CA3AF;font-size:12.5px;padding:24px 0;">还没有好友</div>'; return; }
+          friendsCache.forEach(fr => {
+            const row = doc.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#F7F8FA;border-radius:14px;';
+            row.innerHTML = `<div style="display:flex;align-items:center;gap:10px;min-width:0;"><div style="width:36px;height:36px;border-radius:50%;background:#E5E7EB;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#4B5563;">${fr.avatar ? `<img src="${fr.avatar}" style="width:100%;height:100%;object-fit:cover;">` : (fr.name || '友').slice(0, 1)}</div><span style="font-size:13.5px;font-weight:600;color:#111827;">${fr.name}</span></div><button style="background:#18181B;color:#FFF;border:none;border-radius:99px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">邀请</button>`;
+            row.querySelector('button').onclick = () => {
+              bindPartner({ ...fr, isChar: false }, true); ov.remove();
+              if (win.toastr) win.toastr.info(`已向「${fr.name}」发送听歌邀请`, 'Sum好友联机');
+            };
+            box.appendChild(row);
+          });
+        } else {
+          const ctx = getCtx();
+          const chars = (ctx && Array.isArray(ctx.characters)) ? ctx.characters : [];
+          if (!chars.length) { box.innerHTML = '<div style="text-align:center;color:#9CA3AF;font-size:12.5px;padding:24px 0;">未检测到酒馆角色卡</div>'; return; }
+          chars.slice(0, 50).forEach(ch => {
+            if (!ch || !ch.name) return;
+            const avUrl = ch.avatar ? `/thumbnail?type=avatar&file=${encodeURIComponent(ch.avatar)}` : '';
+            const row = doc.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#F7F8FA;border-radius:14px;';
+            row.innerHTML = `<div style="display:flex;align-items:center;gap:10px;min-width:0;"><div style="width:36px;height:36px;border-radius:50%;background:#E5E7EB;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#4B5563;">${avUrl ? `<img src="${avUrl}" style="width:100%;height:100%;object-fit:cover;">` : ch.name.slice(0, 1)}</div><span style="font-size:13.5px;font-weight:600;color:#111827;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ch.name}</span></div><button style="background:#18181B;color:#FFF;border:none;border-radius:99px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">一起听</button>`;
+            row.querySelector('button').onclick = () => {
+              bindPartner({ id: `char_${ch.avatar || ch.name}`, name: ch.name, avatar: avUrl, isChar: true }, false);
+              ov.remove();
+            };
+            box.appendChild(row);
+          });
+        }
+      };
+
+      ov.querySelector('#smu_tb_fr').onclick = () => { pickTab = 'friends'; renderTab(); };
+      ov.querySelector('#smu_tb_ch').onclick = () => { pickTab = 'chars'; renderTab(); };
+      renderTab();
     });
   }
 
-  async function importNeteasePlaylist(rawInput, statusEl, onDone) {
-    const m = String(rawInput || '').match(/id=(\d+)/) || String(rawInput || '').match(/(\d{6,})/);
-    if (!m) { statusEl.textContent = '未识别到歌单 ID，请粘贴网易云歌单分享链接'; return; }
-    const pid = m[1];
-    statusEl.textContent = `正在导入网易云歌单 (${pid})...`;
+  // 导入网易云歌单（支持歌单链接 / 歌单ID / 用户UID）
+  async function importNetease(rawInput, mode, statusEl, onDone) {
+    const clean = String(rawInput || '').trim();
+    if (!clean) { statusEl.textContent = '请先输入歌单链接、歌单ID 或 网易云UID'; return; }
 
+    let pid = '';
+    if (mode === 'uid') {
+      const uidMatch = clean.match(/id=(\d+)/) || clean.match(/(\d{5,})/);
+      if (!uidMatch) { statusEl.textContent = '未识别到有效 UID'; return; }
+      const uid = uidMatch[1];
+      statusEl.textContent = `正在通过 UID (${uid}) 查找「我喜欢的音乐」...`;
+      const uidApis = [
+        `https://netease-cloud-music-api-beta-lyart.vercel.app/user/playlist?uid=${uid}`,
+        `https://music-api.heheda.top/user/playlist?uid=${uid}`
+      ];
+      for (const api of uidApis) {
+        try {
+          const r = await win.fetch(api);
+          if (!r.ok) continue;
+          const j = await r.json();
+          if (j && Array.isArray(j.playlist) && j.playlist.length) {
+            pid = String(j.playlist[0].id);
+            break;
+          }
+        } catch (e) {}
+      }
+      if (!pid) {
+        statusEl.textContent = 'UID 查询接口暂时繁忙，请直接复制「我喜欢的音乐」分享链接导入';
+        return;
+      }
+    } else {
+      const m = clean.match(/id=(\d+)/) || clean.match(/(\d{6,})/);
+      if (!m) { statusEl.textContent = '未识别到歌单 ID，请粘贴网易云歌单分享链接'; return; }
+      pid = m[1];
+    }
+
+    statusEl.textContent = `正在导入歌单 (${pid})...`;
     const apis = [
       `https://api.injahow.cn/meting/?type=playlist&id=${pid}`,
       `https://api.i-meto.com/meting/api?server=netease&type=playlist&id=${pid}`
     ];
-
     for (const api of apis) {
       try {
         const res = await win.fetch(api);
@@ -423,11 +586,12 @@
 
         <div style="background:#F7F8FA;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:7px;">
           <div style="font-size:12px;font-weight:700;color:#111827;">导入网易云「我喜欢的音乐」/ 歌单</div>
+          <input id="smu_wy_inp" placeholder="粘贴网易云歌单链接、歌单ID 或 用户UID" style="background:#FFF;border:1px solid #E5E7EB;border-radius:10px;padding:8px 10px;font-size:12px;outline:none;">
           <div style="display:flex;gap:6px;">
-            <input id="smu_wy_inp" placeholder="粘贴网易云歌单链接或 ID" style="flex:1;background:#FFF;border:1px solid #E5E7EB;border-radius:10px;padding:7px 10px;font-size:12px;outline:none;">
-            <button id="smu_wy_btn" style="background:#EF4444;color:#FFF;border:none;border-radius:10px;padding:0 13px;font-size:12px;font-weight:600;cursor:pointer;">导入</button>
+            <button id="smu_wy_btn_pl" style="flex:1;background:#18181B;color:#FFF;border:none;border-radius:10px;padding:7px 0;font-size:12px;font-weight:600;cursor:pointer;">按歌单链接/ID导入</button>
+            <button id="smu_wy_btn_uid" style="flex:1;background:#FFFFFF;color:#111827;border:1px solid #E5E7EB;border-radius:10px;padding:7px 0;font-size:12px;font-weight:600;cursor:pointer;">按用户 UID 导入</button>
           </div>
-          <div id="smu_wy_st" style="font-size:11px;color:#6B7280;">提示：网易云歌单需设为公开；VIP 歌曲受版权限制仅播放试听片段</div>
+          <div id="smu_wy_st" style="font-size:11px;color:#6B7280;">提示：歌单需设为公开；纯前端无后端登录，VIP 曲目仅播放试听片段</div>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -439,7 +603,7 @@
           <input id="smu_in_url" placeholder="音频直链 (https://...mp3)" style="background:#FFF;border:1px solid #E5E7EB;border-radius:8px;padding:7px 10px;font-size:12px;outline:none;">
           <button id="smu_in_save" style="background:#18181B;color:#FFF;border:none;border-radius:8px;padding:7px 0;font-size:12px;font-weight:600;cursor:pointer;">添加并播放</button>
         </div>
-        <div id="smu_pl_list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+        <div id="smu_pl_list" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
       </div>
     `;
     doc.body.appendChild(ov);
@@ -472,9 +636,8 @@
     };
     renderList();
 
-    ov.querySelector('#smu_wy_btn').onclick = () => {
-      importNeteasePlaylist(ov.querySelector('#smu_wy_inp').value, ov.querySelector('#smu_wy_st'), renderList);
-    };
+    ov.querySelector('#smu_wy_btn_pl').onclick = () => importNetease(ov.querySelector('#smu_wy_inp').value, 'playlist', ov.querySelector('#smu_wy_st'), renderList);
+    ov.querySelector('#smu_wy_btn_uid').onclick = () => importNetease(ov.querySelector('#smu_wy_inp').value, 'uid', ov.querySelector('#smu_wy_st'), renderList);
     ov.querySelector('#smu_in_save').onclick = () => {
       const title = (ov.querySelector('#smu_in_name').value || '').trim() || '未命名歌曲';
       const url = (ov.querySelector('#smu_in_url').value || '').trim();
@@ -501,7 +664,7 @@
     const st = (partner && stats[partner.id]) ? stats[partner.id] : { sec: 0, stars: 1 };
 
     root.querySelector('#smu_star_cnt').textContent = String(st.stars);
-    root.querySelector('#smu_dur_txt').textContent = partner ? fmtDur(st.sec) : '点右侧头像邀请好友一起听';
+    root.querySelector('#smu_dur_txt').textContent = partner ? fmtDur(st.sec) : '点右侧头像选好友或 Char 一起听';
 
     const pAv = root.querySelector('#smu_p_av');
     if (partner) {
@@ -537,10 +700,10 @@
   audio.addEventListener('play', updateUI);
   audio.addEventListener('pause', updateUI);
 
-  function openMusicFull(targetFriend = null) {
+  function openMusicFull(targetPartner = null) {
     injectCSS();
     syncFromIDB(() => {
-      if (targetFriend && (!partner || partner.id !== targetFriend.id)) bindPartnerRoom(targetFriend, false);
+      if (targetPartner && (!partner || partner.id !== targetPartner.id)) bindPartner(targetPartner, false);
       doc.getElementById('sum_music_full')?.remove();
       const root = doc.createElement('div');
       root.id = 'sum_music_full';
@@ -555,8 +718,14 @@
 
         <div class="smu-head-av">
           <div class="smu-av-pair">
-            <div class="smu-av">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : `<span>${(myProfile.name || '我').slice(0, 1)}</span>`}</div>
-            <div id="smu_p_av" class="smu-av dashed">${SVG.plus}</div>
+            <div class="smu-av-slot">
+              <div class="smu-av">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : `<span>${(myProfile.name || '我').slice(0, 1)}</span>`}</div>
+              <div id="smu_my_bbl" class="smu-bbl"></div>
+            </div>
+            <div class="smu-av-slot">
+              <div id="smu_p_av" class="smu-av dashed">${SVG.plus}</div>
+              <div id="smu_p_bbl" class="smu-bbl"></div>
+            </div>
           </div>
           <div id="smu_dur_txt" class="smu-dur">一起听了 0 小时 0 分钟</div>
         </div>
@@ -590,13 +759,18 @@
         </div>
 
         <div class="smu-bottom">
+          <div id="smu_chat_bar" class="smu-chat-bar">
+            <input id="smu_chat_inp" placeholder="发一句气泡耳语..." autocomplete="off">
+            <button id="smu_chat_send" type="button">${SVG.send}</button>
+          </div>
+
           <div class="smu-info-row">
             <div class="smu-info-l">
               <div class="smu-title-line"><span id="smu_song_name" class="smu-song-name">${curTrack.title}</span><span class="smu-vip-tag">VIP</span></div>
               <div id="smu_artist_name" class="smu-artist">${curTrack.artist} ></div>
             </div>
             <div class="smu-info-r">
-              <button id="smu_chat_btn" class="smu-chat-fab" title="返回聊天">${SVG.chatFill}</button>
+              <button id="smu_chat_btn" class="smu-chat-fab" title="发气泡聊天">${SVG.chatFill}</button>
               <button id="smu_heart_btn" class="smu-icon-btn" title="喜欢">${SVG.heart}</button>
             </div>
           </div>
@@ -622,14 +796,33 @@
 
           <div class="smu-foot-bar">
             <div class="smu-seg">
-              <button class="smu-seg-btn active" type="button">${SVG.music}</button>
-              <button id="smu_seg_chat" class="smu-seg-btn" type="button" title="返回聊天">${SVG.chatLine}</button>
+              <button id="smu_seg_mu" class="smu-seg-btn active" type="button">${SVG.music}</button>
+              <button id="smu_seg_chat" class="smu-seg-btn" type="button" title="气泡聊天">${SVG.chatLine}</button>
             </div>
             <button id="smu_foot_more" class="smu-foot-more" type="button">${SVG.dotsH}</button>
           </div>
         </div>
       `;
       doc.body.appendChild(root);
+
+      const chatBar = root.querySelector('#smu_chat_bar');
+      const chatInp = root.querySelector('#smu_chat_inp');
+      const segMu = root.querySelector('#smu_seg_mu');
+      const segChat = root.querySelector('#smu_seg_chat');
+
+      const toggleChat = (forceOpen) => {
+        const open = typeof forceOpen === 'boolean' ? forceOpen : !chatBar.classList.contains('open');
+        chatBar.classList.toggle('open', open);
+        segChat.classList.toggle('active', open);
+        segMu.classList.toggle('active', !open);
+        if (open) chatInp.focus();
+      };
+      const doSendBubble = () => {
+        const v = (chatInp.value || '').trim();
+        if (!v) return;
+        chatInp.value = '';
+        sendBubbleMsg(v);
+      };
 
       const togglePlay = () => {
         if (!audio.src) { openPlaylistSheet(); return; }
@@ -643,13 +836,17 @@
       };
 
       root.querySelector('#smu_close_btn').onclick = () => root.remove();
-      root.querySelector('#smu_chat_btn').onclick = () => root.remove();
-      root.querySelector('#smu_seg_chat').onclick = () => root.remove();
+      root.querySelector('#smu_chat_btn').onclick = () => toggleChat();
+      segChat.onclick = () => toggleChat(true);
+      segMu.onclick = () => toggleChat(false);
+      root.querySelector('#smu_chat_send').onclick = doSendBubble;
+      chatInp.onkeydown = e => { if (e.key === 'Enter') doSendBubble(); };
+
       root.querySelector('#smu_more_btn').onclick = openPlaylistSheet;
       root.querySelector('#smu_foot_more').onclick = openPlaylistSheet;
       root.querySelector('#smu_list_btn').onclick = openPlaylistSheet;
       root.querySelector('#smu_w_menu').onclick = openPlaylistSheet;
-      root.querySelector('#smu_p_av').onclick = openFriendPicker;
+      root.querySelector('#smu_p_av').onclick = openPartnerPicker;
       root.querySelector('#smu_heart_btn').onclick = e => {
         liked = !liked;
         const svgEl = e.currentTarget.querySelector('svg');
@@ -688,7 +885,7 @@
       btn.onclick = () => {
         const fid = doc.querySelector('.sfr-chat-shell')?.dataset.fid;
         const fr = friendsCache.find(x => x.id === fid) || (fid ? { id: fid, name: doc.getElementById('sum_chat_fname')?.textContent || '好友', avatar: '' } : null);
-        openMusicFull(fr);
+        openMusicFull(fr ? { ...fr, isChar: false } : null);
       };
       tools.appendChild(btn);
     }
