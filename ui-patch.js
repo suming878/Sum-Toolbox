@@ -141,3 +141,121 @@
     win.setInterval(updateOnlinePill, 5000);
   }, 600);
 })();
+// Sum-Toolbox UI 补丁 v2.0：全屏工具箱 + 彻底移除在线悬浮球 + 阅读页顶部消息弹窗
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_ui_patch_v2) return;
+  win.__st_sum_ui_patch_v2 = true;
+
+  function injectStyle() {
+    if (doc.getElementById('st_sum_ui_patch_css_v2')) return;
+    const st = doc.createElement('style');
+    st.id = 'st_sum_ui_patch_css_v2';
+    st.textContent = `
+      /* 1. 彻底隐藏在线时长悬浮球 */
+      #st_sum_online_pill { display: none !important; }
+
+      /* 2. 工具箱整体全屏 */
+      #st_sum_overlay {
+        padding: 0 !important;
+        background: #F4F5F7 !important;
+      }
+      #st_sum_modal {
+        width: 100vw !important;
+        max-width: 100vw !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        border-radius: 0 !important;
+        padding-top: env(safe-area-inset-top, 0px) !important;
+        padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+      }
+
+      /* 3. 阅读页顶部 iOS 风格消息通知横幅 */
+      #st_sum_ios_banner {
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 10px);
+        left: 50%;
+        transform: translateX(-50%) translateY(-120%);
+        width: calc(100vw - 24px);
+        max-width: 390px;
+        z-index: 9999999;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        color: #111827;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 16px;
+        padding: 11px 14px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.28s cubic-bezier(.22, 1, .36, 1), opacity 0.22s ease;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+        box-sizing: border-box;
+      }
+      #st_sum_ios_banner.show {
+        transform: translateX(-50%) translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .sum-bn-dot {
+        width: 8px; height: 8px; border-radius: 50%;
+        background: #10B981; flex: none;
+      }
+      .sum-bn-body { min-width: 0; flex: 1; }
+      .sum-bn-title { font-size: 12px; font-weight: 700; color: #111827; }
+      .sum-bn-txt {
+        font-size: 13px; color: #374151; margin-top: 2px;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+    `;
+    doc.head.appendChild(st);
+  }
+
+  let bannerTimer = null;
+  function showTopBanner(title, msg) {
+    injectStyle();
+    let el = doc.getElementById('st_sum_ios_banner');
+    if (!el) {
+      el = doc.createElement('div');
+      el.id = 'st_sum_ios_banner';
+      el.innerHTML = `<span class="sum-bn-dot"></span><div class="sum-bn-body"><div class="sum-bn-title"></div><div class="sum-bn-txt"></div></div>`;
+      el.onclick = () => el.classList.remove('show');
+      doc.body.appendChild(el);
+    }
+    el.querySelector('.sum-bn-title').textContent = title || '新消息';
+    el.querySelector('.sum-bn-txt').textContent = msg || '';
+    el.classList.add('show');
+    win.clearTimeout(bannerTimer);
+    bannerTimer = win.setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  win.sumNotify = (msg) => showTopBanner('Sum好友联机', msg);
+
+  // 劫持 play.js / group.js 的通知，让它在阅读页顶部也能直接弹出
+  function hookToastr() {
+    if (!win.toastr || win.toastr.__sumBannerHooked) return;
+    win.toastr.__sumBannerHooked = true;
+    ['info', 'success'].forEach(fn => {
+      const orig = win.toastr[fn];
+      if (typeof orig !== 'function') return;
+      win.toastr[fn] = function (msg, title, opts) {
+        if (title === 'Sum好友联机' || title === 'Sum群聊') {
+          showTopBanner(title, msg);
+        }
+        return orig.apply(this, arguments);
+      };
+    });
+  }
+
+  const t = win.setInterval(() => {
+    if (!doc.body) return;
+    injectStyle();
+    doc.getElementById('st_sum_online_pill')?.remove();
+    hookToastr();
+  }, 500);
+})();
