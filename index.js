@@ -7,3 +7,4 @@ import './contacts.js';
 import './group.js';
 import './music.js';
 import './moments.js';
+import './farm.js';
