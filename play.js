@@ -1,12 +1,12 @@
 // ==========================================================================
-// 👥💬 【Sum工具箱独立模块：play.js v3.7（好友个人主页 / 全资料实时同步 / 特别关心 / 发信息与删好友）】
+// 👥💬 【Sum工具箱独立模块：play.js v3.8（在线状态修复 / 离线自动重连补发 / 私聊头像 / 表情包与相册发图）】
 // 📌 用法：直接覆盖仓库里的 play.js，提交后在酒馆更新扩展并刷新即可
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_friends_v37) return;
-  win.__st_sum_friends_v37 = true;
+  if (win.__st_sum_friends_v38) return;
+  win.__st_sum_friends_v38 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PROFILE = 'st_sum_friend_profile_v3';
@@ -228,7 +228,7 @@
   const onlineMeta = new Map();
 
   let activeChatFriendId = null;
-  let activeProfileFriendId = null; // 当前正在查看的好友个人主页 ID
+  let activeProfileFriendId = null;
   let showChatMenu = false;
   let subTab = 'chars';
   let activeAppId = null;
@@ -431,13 +431,36 @@
           isPeerOnline = false; refreshFriendsUI();
           win.setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 3000);
         });
-        peer.on('error', () => { isPeerOnline = false; refreshFriendsUI(); });
+        peer.on('error', (err) => {
+          // 关键修复：好友离线报 peer-unavailable 时，绝不能把自己设成离线
+          if (err && err.type === 'peer-unavailable') return;
+          isPeerOnline = false;
+          refreshFriendsUI();
+        });
       } catch (e) { isPeerOnline = false; }
     });
   }
   initPeer();
 
-  win.setInterval(() => { if (isPeerOnline) conns.forEach(c => sendStatusPing(c)); }, 15000);
+  // 每 15 秒发心跳 + 自动重连离线好友（触发离线历史消息补发）
+  win.setInterval(() => {
+    if (!peer) return;
+    if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} return; }
+    if (!isPeerOnline) return;
+    conns.forEach(c => sendStatusPing(c));
+    friends.forEach(f => {
+      const c = conns.get(f.id);
+      if (!c || !c.open) connectToFriend(f.id);
+    });
+  }, 15000);
+
+  // 苹果手机切回前台时立刻重连，防止后台断网丢消息
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState === 'visible' && peer) {
+      if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
+      if (isPeerOnline) friends.forEach(f => connectToFriend(f.id));
+    }
+  });
 
   // ========== 3. 角色卡读取与切卡 ==========
   function getCharAvatarUrl(av) { return av ? `/thumbnail?type=avatar&file=${encodeURIComponent(av)}` : ''; }
@@ -600,7 +623,7 @@
     const pane = doc.querySelector('#st_sum_modal .sum-pane[data-pane="friends"]');
     if (!pane) return;
 
-    // A. 好友个人主页（与自己主页同款结构 + 全资料同步 + 特别关心 + 底部发信息/删除好友）
+    // A. 好友个人主页
     if (activeProfileFriendId) {
       const fr = friends.find(x => x.id === activeProfileFriendId);
       if (!fr) { activeProfileFriendId = null; refreshFriendsUI(); return; }
@@ -692,7 +715,7 @@
       return;
     }
 
-        // B. 私聊页（修复：局部更新不打断打字 + 新增双方头像）
+    // B. 私聊页（局部更新不打断打字 + 双方头像）
     if (activeChatFriendId) {
       const fr = friends.find(x => x.id === activeChatFriendId);
       if (!fr) { activeChatFriendId = null; showChatMenu = false; refreshFriendsUI(); return; }
@@ -703,7 +726,6 @@
       const existingShell = pane.querySelector('.sfr-chat-shell');
       const isSameChat = existingShell && existingShell.dataset.fid === fr.id;
 
-      // 1. 仅首次进入该好友私聊时创建页面骨架（之后绝不重绘底部输入框）
       if (!isSameChat) {
         pane.innerHTML = `
           <div class="sfr-chat-shell" data-fid="${fr.id}">
@@ -808,7 +830,6 @@
         };
       }
 
-      // 2. 局部更新顶部状态、菜单与输入框提示（绝不影响正在输入的文字）
       const nameEl = doc.getElementById('sum_chat_fname');
       if (nameEl) nameEl.textContent = fr.name;
       const dotEl = doc.getElementById('sum_chat_sdot');
@@ -820,7 +841,6 @@
       const inpEl = doc.getElementById('sum_fr_chat_inp');
       if (inpEl) inpEl.placeholder = meta.online ? '发条耳语...' : '离线留言（上线自动送达）...';
 
-      // 3. 局部渲染消息列表（带双方圆形头像）
       const msgBox = doc.getElementById('sum_fr_msg_box');
       if (!msgBox) return;
       const wasAtBottom = (msgBox.scrollHeight - msgBox.scrollTop - msgBox.clientHeight) < 60;
@@ -865,7 +885,6 @@
       }
       return;
     }
-
 
     // C. 我的通栏主页
     pane.classList.remove('in-chat');
@@ -983,7 +1002,6 @@
       saveProfile(); conns.forEach(cn => sendHello(cn)); showEditBox = false; toast('名片已保存'); refreshFriendsUI();
     };
 
-    // 好友横滑列表（特别关心自动置顶，点击头像进好友个人主页）
     const fRow = doc.getElementById('sfr_friends_row');
     const sortedFriends = [...friends].sort((a, b) => (b.special ? 1 : 0) - (a.special ? 1 : 0));
     sortedFriends.forEach(f => {
@@ -1087,6 +1105,7 @@
     if (modal && modal.dataset.sumFriendsInjected !== '1') injectFriendsTab(modal);
   }, 300);
 })();
+
 // ========== Sum好友私聊扩展补丁：URL表情包 + 相册发图 (v1.1) ==========
 (function () {
   const win = window.parent || window;
@@ -1105,7 +1124,6 @@
     lsSet(K_STICKERS, JSON.stringify(arr));
   }
 
-  // 1. 相册图片压缩（控制在 380px / ~20KB，防断连卡顿）
   function compressImg(file, cb) {
     const reader = new FileReader();
     reader.onload = () => {
@@ -1124,7 +1142,6 @@
     reader.readAsDataURL(file);
   }
 
-  // 2. 点击图片/表情包全屏预览
   function previewImage(src) {
     const old = doc.getElementById('sum_img_preview_ov');
     if (old) old.remove();
@@ -1136,7 +1153,6 @@
     doc.body.appendChild(ov);
   }
 
-  // 3. 发送 [IMG:...] 消息
   function sendImgCode(src) {
     const inp = doc.getElementById('sum_fr_chat_inp');
     const sendBtn = doc.getElementById('sum_fr_chat_send');
@@ -1146,7 +1162,6 @@
     }
   }
 
-  // 4. 自动把聊天框里的 [IMG:data:...] 和 [IMG:https://...] 渲染成图片
   function renderImagesInChat() {
     const box = doc.getElementById('sum_fr_msg_box');
     if (!box) return;
@@ -1174,7 +1189,6 @@
     });
   }
 
-  // 5. 注入「表情」与「图片」按钮及 URL 表情包面板
   let manageMode = false;
 
   function renderStickerGrid(grid) {
@@ -1216,7 +1230,6 @@
     const foot = doc.querySelector('.sfr-chat-foot');
     if (!foot) return;
 
-    // URL 表情包面板
     const panel = doc.createElement('div');
     panel.id = 'sum_fr_emoji_panel';
     panel.style.cssText = 'display:none;flex-direction:column;gap:8px;padding:9px;margin-bottom:8px;background:#F3F4F6;border-radius:12px;';
@@ -1265,7 +1278,6 @@
       renderStickerGrid(grid);
     };
 
-    // 表情按钮
     const emBtn = doc.createElement('button');
     emBtn.id = 'sum_fr_emoji_btn';
     emBtn.className = 'sfr-mini-pill';
@@ -1277,7 +1289,6 @@
     };
     tools.appendChild(emBtn);
 
-    // 相册发图按钮
     const fileInp = doc.createElement('input');
     fileInp.type = 'file';
     fileInp.accept = 'image/*';
