@@ -1,14 +1,14 @@
 // ==========================================================================
-// 🎵 【Sum工具箱独立模块：music.js v2.0 一起听歌 · 纯白双人光晕 + 直接邀请好友】
+// 🎵 【Sum工具箱独立模块：music.js v3.0 · 纯白 iPod Classic + 网易云歌单导入 + 邀请好友】
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_music_v2) return;
-  win.__st_sum_music_v2 = true;
+  if (win.__st_sum_music_v3) return;
+  win.__st_sum_music_v3 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
-  const K_PLAYLIST = 'st_sum_music_playlist_v1';
+  const K_PLAYLIST = 'st_sum_music_playlist_v3';
   const K_STATS = 'st_sum_music_stats_v2';
   const TOPIC_PRE = 'st_sum_cloud_v6/music/';
   const INV_PRE = 'st_sum_cloud_v6/music_inv/';
@@ -18,7 +18,7 @@
   const myId = lsGet(K_MY_ID) || `sum-${Math.random().toString(36).slice(2, 6)}`;
 
   const loadList = () => { try { return JSON.parse(lsGet(K_PLAYLIST) || '[]'); } catch (e) { return []; } };
-  const saveList = arr => lsSet(K_PLAYLIST, JSON.stringify(arr));
+  const saveList = arr => lsSet(K_PLAYLIST, JSON.stringify(arr.slice(0, 200)));
   const loadStats = () => { try { return JSON.parse(lsGet(K_STATS) || '{}'); } catch (e) { return {}; } };
   const saveStats = obj => lsSet(K_STATS, JSON.stringify(obj));
 
@@ -33,8 +33,7 @@
         const db = req.result;
         if (!db.objectStoreNames.contains('kv')) { cb && cb(); return; }
         const tx = db.transaction('kv', 'readonly').objectStore('kv');
-        const g1 = tx.get('profile_full');
-        const g2 = tx.get('friends_full');
+        const g1 = tx.get('profile_full'), g2 = tx.get('friends_full');
         let done = 0;
         const fin = () => { if (++done === 2 && cb) cb(); };
         g1.onsuccess = () => { if (g1.result?.v) myProfile = Object.assign(myProfile, g1.result.v); fin(); };
@@ -48,17 +47,19 @@
   syncFromIDB();
 
   const SVG = {
-    down: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
-    dots: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>`,
-    star: `<svg width="14" height="14" viewBox="0 0 24 24" fill="#F59E0B" stroke="#F59E0B" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
-    spark: `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z"/></svg>`,
-    music: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
-    play: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>`,
-    pause: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.2"/><rect x="14" y="4" width="4" height="16" rx="1.2"/></svg>`,
-    prev: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>`,
-    next: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>`,
-    list: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
-    plus: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`
+    down: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+    dots: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>`,
+    star: `<svg width="13" height="13" viewBox="0 0 24 24" fill="#F59E0B" stroke="#F59E0B" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+    music: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+    play: `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>`,
+    pause: `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>`,
+    prev: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2.4" height="16" rx="1"/></svg>`,
+    next: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="16.6" y="4" width="2.4" height="16" rx="1"/></svg>`,
+    loop: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`,
+    list: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>`,
+    chat: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.5 1.3 4.8 3.4 6.3-.2 1.2-.8 2.4-1.4 3.1 1.6-.1 3.3-.7 4.4-1.4 1.1.3 2.3.5 3.6.5 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></svg>`,
+    heart: `<svg width="20" height="20" viewBox="0 0 24 24" fill="#EF4444" stroke="#EF4444" stroke-width="1.6"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`,
+    plus: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`
   };
 
   let audio = doc.getElementById('st_sum_global_audio');
@@ -70,11 +71,8 @@
     doc.body.appendChild(audio);
   }
 
-  let client = null;
-  let curRoom = '';
-  let partner = null; // { id, name, avatar, joined }
-  let curTrack = { title: '点击右下角添加歌曲', url: '' };
-  let isRemote = false;
+  let client = null, curRoom = '', partner = null, isRemote = false, loopOne = false;
+  let curTrack = { title: '未播放歌曲', artist: '点右下角导入网易云歌单', cover: '', url: '' };
 
   function loadMQTT(cb) {
     if (win.mqtt) return cb();
@@ -93,7 +91,7 @@
     if (client) return;
     loadMQTT(() => {
       client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-        clientId: `sum_mu2_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+        clientId: `sum_mu3_${myId}_${Math.random().toString(16).slice(2, 6)}`,
         clean: true, keepalive: 30, reconnectPeriod: 3000
       });
       client.on('connect', () => {
@@ -104,18 +102,10 @@
         try {
           const d = JSON.parse(raw.toString());
           if (!d || d.from === myId) return;
-          if (topic === `${INV_PRE}${myId}`) {
-            showInvitePopup(d);
-            return;
-          }
+          if (topic === `${INV_PRE}${myId}`) { showInvitePopup(d); return; }
           if (topic === `${TOPIC_PRE}${curRoom}`) {
             if (partner && d.from === partner.id) partner.joined = true;
-            if (d.action === 'join') {
-              if (partner) partner.joined = true;
-              broadcastState('sync');
-              updateUI();
-              return;
-            }
+            if (d.action === 'join') { broadcastState('sync'); updateUI(); return; }
             applyRemoteState(d);
           }
         } catch (e) {}
@@ -128,9 +118,8 @@
     if (!client || !client.connected || !curRoom || isRemote) return;
     const payload = {
       from: myId, action,
-      title: curTrack.title, url: curTrack.url,
-      playing: !audio.paused, time: audio.currentTime || 0,
-      ts: Date.now()
+      title: curTrack.title, artist: curTrack.artist || '', cover: curTrack.cover || '', url: curTrack.url,
+      playing: !audio.paused, time: audio.currentTime || 0, ts: Date.now()
     };
     try { client.publish(`${TOPIC_PRE}${curRoom}`, JSON.stringify(payload), { qos: 0, retain: true }); } catch (e) {}
   }
@@ -139,12 +128,10 @@
     isRemote = true;
     try {
       if (d.url && d.url !== curTrack.url) {
-        curTrack = { title: d.title || '好友分享的歌曲', url: d.url };
+        curTrack = { title: d.title || '好友分享的音乐', artist: d.artist || '未知歌手', cover: d.cover || '', url: d.url };
         audio.src = d.url;
       }
-      if (typeof d.time === 'number' && Math.abs((audio.currentTime || 0) - d.time) > 1.8) {
-        audio.currentTime = d.time;
-      }
+      if (typeof d.time === 'number' && Math.abs((audio.currentTime || 0) - d.time) > 1.8) audio.currentTime = d.time;
       if (d.playing && audio.paused && audio.src) audio.play().catch(() => {});
       else if (!d.playing && !audio.paused) audio.pause();
       updateUI();
@@ -156,9 +143,7 @@
   function bindPartnerRoom(fr, sendInvite = false) {
     if (!fr || !fr.id) return;
     const nextRoom = [myId, fr.id].sort().join('_');
-    if (curRoom && curRoom !== nextRoom && client && client.connected) {
-      client.unsubscribe(`${TOPIC_PRE}${curRoom}`);
-    }
+    if (curRoom && curRoom !== nextRoom && client && client.connected) client.unsubscribe(`${TOPIC_PRE}${curRoom}`);
     partner = { id: fr.id, name: fr.name || fr.id, avatar: fr.avatar || '', joined: !sendInvite };
     curRoom = nextRoom;
     if (client && client.connected) {
@@ -174,7 +159,15 @@
     updateUI();
   }
 
-  // 每秒累计一起听歌时长（播放时自动累计）
+  // 自动切下一首
+  audio.addEventListener('ended', () => {
+    if (loopOne) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+    const list = loadList(); if (!list.length) return;
+    const idx = list.findIndex(x => x.url === curTrack.url);
+    playTrack(list[(idx + 1) % list.length]);
+  });
+
+  // 累计听歌时长
   win.setInterval(() => {
     if (!audio.paused && partner && partner.id) {
       const stats = loadStats();
@@ -187,8 +180,7 @@
   }, 1000);
 
   function fmtDur(sec) {
-    const h = Math.floor((sec || 0) / 3600);
-    const m = Math.floor(((sec || 0) % 3600) / 60);
+    const h = Math.floor((sec || 0) / 3600), m = Math.floor(((sec || 0) % 3600) / 60);
     return `一起听了 ${h} 小时 ${m} 分钟`;
   }
   function fmtTime(sec) {
@@ -197,54 +189,112 @@
   }
 
   function injectCSS() {
-    if (doc.getElementById('sum_music_v2_css')) return;
+    if (doc.getElementById('sum_music_v3_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_music_v2_css';
+    st.id = 'sum_music_v3_css';
     st.textContent = `
-      @keyframes sumHalo { 0%,100%{box-shadow:0 0 0 6px rgba(24,24,27,.04),0 10px 28px rgba(17,24,39,.10)} 50%{box-shadow:0 0 0 14px rgba(24,24,27,.07),0 12px 34px rgba(17,24,39,.15)} }
-      @keyframes sumTwinkle { 0%,100%{opacity:.25;transform:scale(.8)} 50%{opacity:.85;transform:scale(1.15)} }
       #sum_music_full {
-        position: fixed; inset: 0; z-index: 999998; background: #FFFFFF;
-        display: flex; flex-direction: column;
-        padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px calc(env(safe-area-inset-bottom, 0px) + 22px);
+        position: fixed; inset: 0; z-index: 999998; background: #FAFBFD;
+        display: flex; flex-direction: column; justify-content: space-between;
+        padding: calc(env(safe-area-inset-top, 0px) + 10px) 20px calc(env(safe-area-inset-bottom, 0px) + 16px);
         font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
-        box-sizing: border-box;
+        box-sizing: border-box; overflow: hidden;
       }
       .smu-top { display: flex; align-items: center; justify-content: space-between; flex: none; }
-      .smu-icon-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: transparent; color: #111827; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-      .smu-star-pill { display: inline-flex; align-items: center; gap: 5px; background: #F7F8FA; border: 1px solid #ECEEF2; border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 700; color: #111827; }
-      .smu-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; gap: 20px; }
-      .smu-avatars { display: flex; align-items: center; justify-content: center; gap: 28px; position: relative; padding: 20px 10px; }
-      .smu-av-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+      .smu-icon-btn { width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+      .smu-star-pill { display: inline-flex; align-items: center; gap: 5px; background: #F1F3F6; border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 700; color: #374151; }
+      .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; margin-top: -4px; }
+      .smu-av-pair { display: flex; align-items: center; justify-content: center; gap: 18px; }
       .smu-av {
-        width: 88px; height: 88px; border-radius: 50%; background: #F4F5F7;
-        border: 3px solid #FFFFFF; overflow: hidden;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 26px; font-weight: 700; color: #6B7280;
-        box-shadow: 0 8px 26px rgba(17, 24, 39, 0.10);
+        width: 56px; height: 56px; border-radius: 50%; background: #F3F4F6;
+        border: 2.5px solid #FFF; overflow: hidden; display: flex; align-items: center; justify-content: center;
+        font-size: 18px; font-weight: 700; color: #6B7280; box-shadow: 0 6px 18px rgba(17,24,39,.09); cursor: pointer;
       }
-      .smu-av.playing { animation: sumHalo 2.6s ease-in-out infinite; }
-      .smu-av.dashed { border: 2px dashed #D1D5DB; background: #FAFAFB; color: #9CA3AF; cursor: pointer; box-shadow: none; }
+      .smu-av.dashed { border: 1.8px dashed #D1D5DB; box-shadow: none; background: #FFF; }
       .smu-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-      .smu-av-name { font-size: 12.5px; font-weight: 600; color: #374151; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .smu-spark { position: absolute; color: #D1D5DB; pointer-events: none; animation: sumTwinkle 2.8s ease-in-out infinite; }
-      .smu-dur { font-size: 13px; color: #9CA3AF; letter-spacing: 0.4px; }
-      .smu-invite-btn { background: #18181B; color: #FFFFFF; border: none; border-radius: 99px; padding: 8px 20px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-      .smu-invite-btn.soft { background: #F4F5F7; color: #111827; }
-      .smu-player { flex: none; display: flex; flex-direction: column; gap: 14px; padding-top: 10px; }
-      .smu-song { text-align: center; font-size: 15px; font-weight: 700; color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 12px; }
-      .smu-seek-row { display: flex; align-items: center; gap: 10px; font-size: 10.5px; color: #9CA3AF; }
-      .smu-seek-row input { flex: 1; accent-color: #18181B; }
-      .smu-ctrls { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 0; }
-      .smu-play-btn { width: 56px; height: 56px; border-radius: 50%; background: #18181B; color: #FFFFFF; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 20px rgba(24, 24, 27, 0.22); }
+      .smu-dur { font-size: 12px; color: #9CA3AF; }
+
+      /* 复古纯白 iPod Classic 机身 */
+      .smu-ipod-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 8px 0; }
+      .smu-ipod {
+        width: 214px; height: 332px; border-radius: 22px;
+        background: linear-gradient(145deg, #FFFFFF 0%, #F4F5F7 100%);
+        border: 1px solid #E5E7EB;
+        box-shadow: 0 22px 45px rgba(17, 24, 39, 0.13), inset 0 2px 3px #FFFFFF, inset 0 -3px 6px rgba(0, 0, 0, 0.04);
+        padding: 15px 14px 18px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+        box-sizing: border-box; position: relative;
+      }
+      .smu-lcd {
+        width: 100%; height: 128px; border-radius: 7px; background: #FFFFFF;
+        border: 2px solid #27272A; box-shadow: inset 0 1px 4px rgba(0,0,0,.15);
+        display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
+      }
+      .smu-lcd-bar {
+        height: 18px; background: linear-gradient(180deg, #E5E7EB 0%, #D1D5DB 100%);
+        border-bottom: 1px solid #C5C8CE; padding: 0 6px;
+        display: flex; align-items: center; justify-content: space-between;
+        font-size: 9px; font-weight: 700; color: #374151; flex: none;
+      }
+      .smu-bat { width: 14px; height: 8px; border: 1px solid #4B5563; border-radius: 1.5px; padding: 1px; box-sizing: border-box; display: flex; }
+      .smu-bat i { display: block; width: 80%; height: 100%; background: #22C55E; }
+      .smu-lcd-main { flex: 1; display: flex; align-items: center; gap: 8px; padding: 8px; min-height: 0; }
+      .smu-lcd-cov {
+        width: 60px; height: 60px; border-radius: 3px; background: #F3F4F6;
+        overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center;
+        color: #9CA3AF; box-shadow: 0 2px 6px rgba(0,0,0,.12);
+      }
+      .smu-lcd-cov img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .smu-lcd-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+      .smu-lcd-t { font-size: 11px; font-weight: 700; color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .smu-lcd-a { font-size: 9.5px; color: #6B7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .smu-lcd-foot { padding: 0 8px 6px; display: flex; align-items: center; gap: 5px; font-size: 8px; color: #6B7280; }
+      .smu-lcd-prog { flex: 1; height: 6px; background: #E5E7EB; border-radius: 2px; overflow: hidden; }
+      .smu-lcd-prog-fill { height: 100%; width: 0%; background: linear-gradient(180deg, #60A5FA 0%, #2563EB 100%); }
+
+      /* iPod 圆形转盘 */
+      .smu-wheel {
+        width: 142px; height: 142px; border-radius: 50%; background: #ECEEF2;
+        border: 1px solid #E2E4E9; position: relative;
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: inset 0 2px 5px rgba(0,0,0,.04);
+      }
+      .smu-w-btn {
+        position: absolute; background: transparent; border: none; color: #9CA3AF;
+        font-size: 9px; font-weight: 700; letter-spacing: .5px; cursor: pointer;
+        padding: 8px; display: flex; align-items: center; justify-content: center;
+      }
+      .smu-w-btn:active { color: #111827; }
+      .smu-w-top { top: 4px; }
+      .smu-w-bot { bottom: 4px; }
+      .smu-w-left { left: 4px; }
+      .smu-w-right { right: 4px; }
+      .smu-w-center {
+        width: 50px; height: 50px; border-radius: 50%; background: #FFFFFF;
+        border: 1px solid #E5E7EB; box-shadow: inset 0 1px 3px rgba(0,0,0,.05); cursor: pointer;
+      }
+
+      /* 底部歌曲信息与控制栏 */
+      .smu-bottom { flex: none; display: flex; flex-direction: column; gap: 12px; }
+      .smu-info-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .smu-info-l { min-width: 0; flex: 1; }
+      .smu-title-line { display: flex; align-items: center; gap: 6px; }
+      .smu-song-name { font-size: 17px; font-weight: 700; color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .smu-vip-tag { font-size: 9.5px; font-weight: 700; color: #9CA3AF; background: #ECEEF2; padding: 1px 5px; border-radius: 4px; flex: none; }
+      .smu-artist { font-size: 13px; color: #6B7280; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .smu-info-r { display: flex; align-items: center; gap: 14px; flex: none; }
+      .smu-chat-fab { width: 38px; height: 38px; border-radius: 50%; background: #ECEEF2; color: #4B5563; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+      .smu-seek-box { display: flex; flex-direction: column; gap: 4px; }
+      .smu-seek-box input { width: 100%; accent-color: #18181B; height: 4px; margin: 0; }
+      .smu-time-row { display: flex; justify-content: space-between; font-size: 10.5px; color: #9CA3AF; }
+      .smu-ctrls { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 4px; color: #1F2937; }
+      .smu-ctrls button { background: transparent; border: none; color: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 6px; }
       .smu-sheet-ov { position: fixed; inset: 0; z-index: 999999; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
-      .smu-sheet { width: 100%; max-height: 75%; background: #FFF; border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom,0px)); display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; overflow-y: auto; }
+      .smu-sheet { width: 100%; max-height: 80%; background: #FFF; border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom,0px)); display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; overflow-y: auto; }
       #sum_mu_inv_banner {
         position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%);
         width: calc(100% - 24px); max-width: 400px; z-index: 9999999;
         background: #FFFFFF; border: 1px solid #ECEEF2; border-radius: 16px; padding: 10px 12px;
-        box-shadow: 0 10px 28px rgba(17,24,39,.12); display: flex; align-items: center; gap: 10px;
-        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; box-sizing: border-box;
+        box-shadow: 0 10px 28px rgba(17,24,39,.12); display: flex; align-items: center; gap: 10px; box-sizing: border-box;
       }
     `;
     doc.head.appendChild(st);
@@ -268,11 +318,7 @@
       `;
       doc.body.appendChild(el);
       el.querySelector('#smu_inv_ign').onclick = () => el.remove();
-      el.querySelector('#smu_inv_acc').onclick = () => {
-        el.remove();
-        bindPartnerRoom(fr, false);
-        openMusicFull();
-      };
+      el.querySelector('#smu_inv_acc').onclick = () => { el.remove(); bindPartnerRoom(fr, false); openMusicFull(); };
       win.setTimeout(() => el.remove(), 12000);
     });
   }
@@ -280,39 +326,19 @@
   function openFriendPicker() {
     syncFromIDB(() => {
       doc.getElementById('sum_mu_picker_ov')?.remove();
-      const ov = doc.createElement('div');
-      ov.id = 'sum_mu_picker_ov';
-      ov.className = 'smu-sheet-ov';
-      ov.innerHTML = `
-        <div class="smu-sheet">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:15px;font-weight:700;color:#111827;">邀请好友一起听</span>
-            <button id="smu_pk_close" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">关闭</button>
-          </div>
-          <div id="smu_pk_list" style="display:flex;flex-direction:column;gap:8px;"></div>
-        </div>
-      `;
+      const ov = doc.createElement('div'); ov.id = 'sum_mu_picker_ov'; ov.className = 'smu-sheet-ov';
+      ov.innerHTML = `<div class="smu-sheet"><div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:15px;font-weight:700;color:#111827;">邀请好友一起听</span><button id="smu_pk_close" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">关闭</button></div><div id="smu_pk_list" style="display:flex;flex-direction:column;gap:8px;"></div></div>`;
       doc.body.appendChild(ov);
       ov.onclick = e => { if (e.target === ov) ov.remove(); };
       ov.querySelector('#smu_pk_close').onclick = () => ov.remove();
       const box = ov.querySelector('#smu_pk_list');
-      if (!friendsCache.length) {
-        box.innerHTML = '<div style="text-align:center;color:#9CA3AF;font-size:12.5px;padding:20px 0;">还没有好友，先去好友页添加吧</div>';
-        return;
-      }
+      if (!friendsCache.length) { box.innerHTML = '<div style="text-align:center;color:#9CA3AF;font-size:12.5px;padding:20px 0;">还没有好友</div>'; return; }
       friendsCache.forEach(fr => {
         const row = doc.createElement('div');
         row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#F7F8FA;border-radius:14px;';
-        row.innerHTML = `
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <div style="width:38px;height:38px;border-radius:50%;background:#E5E7EB;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#4B5563;">${fr.avatar ? `<img src="${fr.avatar}" style="width:100%;height:100%;object-fit:cover;">` : (fr.name || '友').slice(0, 1)}</div>
-            <span style="font-size:13.5px;font-weight:600;color:#111827;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${fr.name}</span>
-          </div>
-          <button style="background:#18181B;color:#FFF;border:none;border-radius:99px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">邀请</button>
-        `;
+        row.innerHTML = `<div style="display:flex;align-items:center;gap:10px;min-width:0;"><div style="width:36px;height:36px;border-radius:50%;background:#E5E7EB;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#4B5563;">${fr.avatar ? `<img src="${fr.avatar}" style="width:100%;height:100%;object-fit:cover;">` : (fr.name || '友').slice(0, 1)}</div><span style="font-size:13.5px;font-weight:600;color:#111827;">${fr.name}</span></div><button style="background:#18181B;color:#FFF;border:none;border-radius:99px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">邀请</button>`;
         row.querySelector('button').onclick = () => {
-          bindPartnerRoom(fr, true);
-          ov.remove();
+          bindPartnerRoom(fr, true); ov.remove();
           if (win.toastr) win.toastr.info(`已向「${fr.name}」发送听歌邀请`, 'Sum好友联机');
         };
         box.appendChild(row);
@@ -320,26 +346,72 @@
     });
   }
 
+  // 一键导入网易云歌单（支持分享链接或纯歌单 ID）
+  async function importNeteasePlaylist(rawInput, statusEl, onDone) {
+    const m = String(rawInput || '').match(/id=(\d+)/) || String(rawInput || '').match(/(\d{6,})/);
+    if (!m) { statusEl.textContent = '未识别到歌单 ID，请粘贴网易云歌单分享链接'; return; }
+    const pid = m[1];
+    statusEl.textContent = `正在导入网易云歌单 (${pid})...`;
+
+    const apis = [
+      `https://api.injahow.cn/meting/?type=playlist&id=${pid}`,
+      `https://api.i-meto.com/meting/api?server=netease&type=playlist&id=${pid}`
+    ];
+
+    for (const api of apis) {
+      try {
+        const res = await win.fetch(api);
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length) {
+          const imported = data.map(s => ({
+            title: s.name || s.title || '未知歌曲',
+            artist: s.artist || s.author || '未知歌手',
+            cover: s.pic || s.cover || '',
+            url: s.url || ''
+          })).filter(x => x.url);
+          if (imported.length) {
+            saveList(imported);
+            statusEl.textContent = `导入成功！共 ${imported.length} 首（VIP 曲目仅试听）`;
+            playTrack(imported[0]);
+            onDone && onDone();
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    statusEl.textContent = '导入失败：请确认歌单已设为公开，或稍后重试';
+  }
+
   function openPlaylistSheet() {
     doc.getElementById('sum_mu_pl_ov')?.remove();
-    const ov = doc.createElement('div');
-    ov.id = 'sum_mu_pl_ov';
-    ov.className = 'smu-sheet-ov';
+    const ov = doc.createElement('div'); ov.id = 'sum_mu_pl_ov'; ov.className = 'smu-sheet-ov';
     ov.innerHTML = `
       <div class="smu-sheet">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:15px;font-weight:700;color:#111827;">一起听歌单</span>
-          <div style="display:flex;gap:8px;">
-            <button id="smu_add_t" style="background:#18181B;color:#FFF;border:none;border-radius:99px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;">+ 添加歌曲</button>
-            <button id="smu_pl_c" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">完成</button>
+          <span style="font-size:15.5px;font-weight:700;color:#111827;">歌单与网易云导入</span>
+          <button id="smu_pl_c" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">完成</button>
+        </div>
+
+        <div style="background:#F7F8FA;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:7px;">
+          <div style="font-size:12px;font-weight:700;color:#111827;">导入网易云「我喜欢的音乐」/ 歌单</div>
+          <div style="display:flex;gap:6px;">
+            <input id="smu_wy_inp" placeholder="粘贴网易云歌单链接或 ID" style="flex:1;background:#FFF;border:1px solid #E5E7EB;border-radius:10px;padding:7px 10px;font-size:12px;outline:none;">
+            <button id="smu_wy_btn" style="background:#EF4444;color:#FFF;border:none;border-radius:10px;padding:0 13px;font-size:12px;font-weight:600;cursor:pointer;">导入</button>
           </div>
+          <div id="smu_wy_st" style="font-size:11px;color:#6B7280;">提示：网易云歌单需设为公开；VIP 歌曲受版权限制仅播放试听片段</div>
         </div>
-        <div id="smu_add_box" style="display:none;flex-direction:column;gap:7px;background:#F7F8FA;padding:10px;border-radius:14px;">
-          <input id="smu_in_name" placeholder="歌名" style="background:#FFF;border:1px solid #E5E7EB;border-radius:10px;padding:8px 10px;font-size:12.5px;outline:none;">
-          <input id="smu_in_url" placeholder="音频直链 (https://...mp3)" style="background:#FFF;border:1px solid #E5E7EB;border-radius:10px;padding:8px 10px;font-size:12.5px;outline:none;">
-          <button id="smu_in_save" style="background:#18181B;color:#FFF;border:none;border-radius:10px;padding:8px 0;font-size:12.5px;font-weight:600;cursor:pointer;">保存并播放</button>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12.5px;font-weight:700;color:#374151;">当前歌单</span>
+          <button id="smu_add_t" style="background:#F3F4F6;color:#111827;border:none;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">+ 手动加直链</button>
         </div>
-        <div id="smu_pl_list" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div id="smu_add_box" style="display:none;flex-direction:column;gap:6px;background:#F7F8FA;padding:10px;border-radius:12px;">
+          <input id="smu_in_name" placeholder="歌名" style="background:#FFF;border:1px solid #E5E7EB;border-radius:8px;padding:7px 10px;font-size:12px;outline:none;">
+          <input id="smu_in_url" placeholder="音频直链 (https://...mp3)" style="background:#FFF;border:1px solid #E5E7EB;border-radius:8px;padding:7px 10px;font-size:12px;outline:none;">
+          <button id="smu_in_save" style="background:#18181B;color:#FFF;border:none;border-radius:8px;padding:7px 0;font-size:12px;font-weight:600;cursor:pointer;">添加并播放</button>
+        </div>
+        <div id="smu_pl_list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
       </div>
     `;
     doc.body.appendChild(ov);
@@ -353,14 +425,14 @@
       const list = loadList();
       box.innerHTML = '';
       if (!list.length) {
-        box.innerHTML = '<div style="text-align:center;color:#9CA3AF;font-size:12px;padding:20px 0;">暂无歌曲，点右上角「+ 添加歌曲」</div>';
+        box.innerHTML = '<div style="text-align:center;color:#9CA3AF;font-size:12px;padding:18px 0;">暂无歌曲，上方可一键导入网易云歌单</div>';
         return;
       }
       list.forEach((it, idx) => {
         const active = curTrack.url === it.url;
         const row = doc.createElement('div');
-        row.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:${active ? '#18181B' : '#F7F8FA'};color:${active ? '#FFF' : '#111827'};cursor:pointer;`;
-        row.innerHTML = `<span style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${it.title}</span><span class="mu-del" style="font-size:11px;opacity:.6;padding:2px 6px;">✕</span>`;
+        row.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:9px 11px;border-radius:11px;background:${active ? '#18181B' : '#F7F8FA'};color:${active ? '#FFF' : '#111827'};cursor:pointer;gap:8px;`;
+        row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.title}</div><div style="font-size:10.5px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.artist || ''}</div></div><span class="mu-del" style="font-size:11px;opacity:.6;padding:2px 6px;">✕</span>`;
         row.onclick = e => {
           if (e.target.classList.contains('mu-del')) {
             const next = loadList(); next.splice(idx, 1); saveList(next); renderList(); return;
@@ -372,14 +444,17 @@
     };
     renderList();
 
+    ov.querySelector('#smu_wy_btn').onclick = () => {
+      importNeteasePlaylist(ov.querySelector('#smu_wy_inp').value, ov.querySelector('#smu_wy_st'), renderList);
+    };
     ov.querySelector('#smu_in_save').onclick = () => {
       const title = (ov.querySelector('#smu_in_name').value || '').trim() || '未命名歌曲';
       const url = (ov.querySelector('#smu_in_url').value || '').trim();
       if (!/^https?:\/\//i.test(url)) return win.alert('请输入 http/https 音频直链');
-      const list = loadList(); list.unshift({ title, url }); saveList(list);
+      const list = loadList(); list.unshift({ title, artist: '本地直链', cover: '', url }); saveList(list);
       ov.querySelector('#smu_in_name').value = ''; ov.querySelector('#smu_in_url').value = '';
       addBox.style.display = 'none';
-      playTrack({ title, url }); renderList();
+      playTrack(list[0]); renderList();
     };
   }
 
@@ -387,7 +462,7 @@
     if (!track || !track.url) return;
     curTrack = track;
     audio.src = track.url;
-    audio.play().then(() => broadcastState('play')).catch(() => win.alert('无法播放该链接，请换一个可直接播放的音频直链'));
+    audio.play().then(() => broadcastState('play')).catch(() => {});
     updateUI();
   }
 
@@ -397,41 +472,35 @@
     const stats = loadStats();
     const st = (partner && stats[partner.id]) ? stats[partner.id] : { sec: 0, stars: 1 };
 
-    const starEl = root.querySelector('#smu_star_cnt');
-    const durEl = root.querySelector('#smu_dur_txt');
+    root.querySelector('#smu_star_cnt').textContent = String(st.stars);
+    root.querySelector('#smu_dur_txt').textContent = partner ? fmtDur(st.sec) : '点右侧头像邀请好友一起听';
+
     const pAv = root.querySelector('#smu_p_av');
-    const pName = root.querySelector('#smu_p_name');
-    const myAv = root.querySelector('#smu_my_av');
-    const invBtn = root.querySelector('#smu_inv_action');
-    const songEl = root.querySelector('#smu_song_title');
-    const playBtn = root.querySelector('#smu_play_btn');
-    const seek = root.querySelector('#smu_seek');
-    const curEl = root.querySelector('#smu_cur_t');
-    const totEl = root.querySelector('#smu_tot_t');
-
-    if (starEl) starEl.textContent = String(st.stars);
-    if (durEl) durEl.textContent = fmtDur(st.sec);
-    if (myAv) myAv.classList.toggle('playing', !audio.paused);
-
     if (partner) {
-      pAv.className = `smu-av ${!audio.paused ? 'playing' : ''}`;
+      pAv.className = 'smu-av';
       pAv.innerHTML = partner.avatar ? `<img src="${partner.avatar}">` : `<span>${partner.name.slice(0, 1)}</span>`;
-      pName.textContent = partner.name;
-      invBtn.textContent = partner.joined ? '切换好友' : '再次发送邀请';
-      invBtn.className = 'smu-invite-btn soft';
     } else {
       pAv.className = 'smu-av dashed';
       pAv.innerHTML = SVG.plus;
-      pName.textContent = '邀请好友';
-      invBtn.textContent = '邀请好友一起听';
-      invBtn.className = 'smu-invite-btn';
     }
 
-    if (songEl) songEl.textContent = curTrack.title;
-    if (playBtn) playBtn.innerHTML = audio.paused ? SVG.play : SVG.pause;
-    if (curEl) curEl.textContent = fmtTime(audio.currentTime);
-    if (totEl) totEl.textContent = fmtTime(audio.duration);
-    if (seek && audio.duration) seek.value = Math.round((audio.currentTime / audio.duration) * 100);
+    root.querySelector('#smu_lcd_t').textContent = curTrack.title;
+    root.querySelector('#smu_lcd_a').textContent = curTrack.artist || '';
+    root.querySelector('#smu_song_name').textContent = curTrack.title;
+    root.querySelector('#smu_artist_name').textContent = `${curTrack.artist || '未知歌手'} >`;
+
+    const covEl = root.querySelector('#smu_lcd_cov');
+    covEl.innerHTML = curTrack.cover ? `<img src="${curTrack.cover}">` : SVG.music;
+
+    root.querySelector('#smu_play_btn').innerHTML = audio.paused ? SVG.play : SVG.pause;
+    root.querySelector('#smu_cur_t').textContent = fmtTime(audio.currentTime);
+    root.querySelector('#smu_tot_t').textContent = fmtTime(audio.duration);
+    root.querySelector('#smu_lcd_cur').textContent = fmtTime(audio.currentTime);
+    root.querySelector('#smu_lcd_rem').textContent = audio.duration ? `-${fmtTime(audio.duration - audio.currentTime)}` : '-00:00';
+
+    const pct = audio.duration ? Math.round((audio.currentTime / audio.duration) * 100) : 0;
+    root.querySelector('#smu_seek').value = pct;
+    root.querySelector('#smu_lcd_fill').style.width = `${pct}%`;
   }
 
   audio.addEventListener('timeupdate', updateUI);
@@ -441,86 +510,117 @@
   function openMusicFull(targetFriend = null) {
     injectCSS();
     syncFromIDB(() => {
-      if (targetFriend && (!partner || partner.id !== targetFriend.id)) {
-        bindPartnerRoom(targetFriend, false);
-      }
+      if (targetFriend && (!partner || partner.id !== targetFriend.id)) bindPartnerRoom(targetFriend, false);
       doc.getElementById('sum_music_full')?.remove();
       const root = doc.createElement('div');
       root.id = 'sum_music_full';
       root.innerHTML = `
         <div class="smu-top">
-          <button id="smu_close_btn" class="smu-icon-btn" title="收起后台播放">${SVG.down}</button>
-          <div style="display:flex;align-items:center;gap:8px;">
+          <button id="smu_close_btn" class="smu-icon-btn">${SVG.down}</button>
+          <div style="display:flex;align-items:center;gap:6px;">
             <span class="smu-star-pill">${SVG.star}<span id="smu_star_cnt">1</span></span>
             <button id="smu_more_btn" class="smu-icon-btn">${SVG.dots}</button>
           </div>
         </div>
 
-        <div class="smu-stage">
-          <div class="smu-avatars">
-            <span class="smu-spark" style="top:4px;left:18px;">${SVG.spark}</span>
-            <span class="smu-spark" style="bottom:32px;right:12px;animation-delay:1.1s;">${SVG.spark}</span>
-            <div class="smu-av-wrap">
-              <div id="smu_my_av" class="smu-av">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : `<span>${(myProfile.name || '我').slice(0, 1)}</span>`}</div>
-              <span class="smu-av-name">${myProfile.name || '我'}</span>
-            </div>
-            <div class="smu-av-wrap">
-              <div id="smu_p_av" class="smu-av dashed">${SVG.plus}</div>
-              <span id="smu_p_name" class="smu-av-name">邀请好友</span>
-            </div>
+        <div class="smu-head-av">
+          <div class="smu-av-pair">
+            <div class="smu-av">${myProfile.avatar ? `<img src="${myProfile.avatar}">` : `<span>${(myProfile.name || '我').slice(0, 1)}</span>`}</div>
+            <div id="smu_p_av" class="smu-av dashed">${SVG.plus}</div>
           </div>
           <div id="smu_dur_txt" class="smu-dur">一起听了 0 小时 0 分钟</div>
-          <button id="smu_inv_action" class="smu-invite-btn">邀请好友一起听</button>
         </div>
 
-        <div class="smu-player">
-          <div id="smu_song_title" class="smu-song">${curTrack.title}</div>
-          <div class="smu-seek-row">
-            <span id="smu_cur_t">00:00</span>
-            <input id="smu_seek" type="range" min="0" max="100" value="0">
-            <span id="smu_tot_t">00:00</span>
+        <div class="smu-ipod-wrap">
+          <div class="smu-ipod">
+            <div class="smu-lcd">
+              <div class="smu-lcd-bar"><span>Now Playing</span><span class="smu-bat"><i></i></span></div>
+              <div class="smu-lcd-main">
+                <div id="smu_lcd_cov" class="smu-lcd-cov">${SVG.music}</div>
+                <div class="smu-lcd-meta">
+                  <div id="smu_lcd_t" class="smu-lcd-t">${curTrack.title}</div>
+                  <div id="smu_lcd_a" class="smu-lcd-a">${curTrack.artist}</div>
+                </div>
+              </div>
+              <div class="smu-lcd-foot">
+                <span id="smu_lcd_cur">00:00</span>
+                <div class="smu-lcd-prog"><div id="smu_lcd_fill" class="smu-lcd-prog-fill"></div></div>
+                <span id="smu_lcd_rem">-00:00</span>
+              </div>
+            </div>
+
+            <div class="smu-wheel">
+              <button id="smu_w_menu" class="smu-w-btn smu-w-top">MENU</button>
+              <button id="smu_w_prev" class="smu-w-btn smu-w-left">⏮</button>
+              <button id="smu_w_next" class="smu-w-btn smu-w-right">⏭</button>
+              <button id="smu_w_play" class="smu-w-btn smu-w-bot">⏯</button>
+              <button id="smu_w_ok" class="smu-w-center"></button>
+            </div>
           </div>
+        </div>
+
+        <div class="smu-bottom">
+          <div class="smu-info-row">
+            <div class="smu-info-l">
+              <div class="smu-title-line"><span id="smu_song_name" class="smu-song-name">${curTrack.title}</span><span class="smu-vip-tag">VIP</span></div>
+              <div id="smu_artist_name" class="smu-artist">${curTrack.artist} ></div>
+            </div>
+            <div class="smu-info-r">
+              <button id="smu_chat_btn" class="smu-chat-fab" title="返回聊天">${SVG.chat}</button>
+              <button id="smu_heart_btn" class="smu-icon-btn" title="邀请好友">${SVG.heart}</button>
+            </div>
+          </div>
+
+          <div class="smu-seek-box">
+            <input id="smu_seek" type="range" min="0" max="100" value="0">
+            <div class="smu-time-row"><span id="smu_cur_t">00:00</span><span id="smu_tot_t">00:00</span></div>
+          </div>
+
           <div class="smu-ctrls">
-            <button id="smu_inv_mini" class="smu-icon-btn" title="邀请好友">${SVG.music}</button>
-            <button id="smu_prev_btn" class="smu-icon-btn">${SVG.prev}</button>
-            <button id="smu_play_btn" class="smu-play-btn">${SVG.play}</button>
-            <button id="smu_next_btn" class="smu-icon-btn">${SVG.next}</button>
-            <button id="smu_list_btn" class="smu-icon-btn" title="歌单">${SVG.list}</button>
+            <button id="smu_loop_btn" title="循环模式">${SVG.loop}</button>
+            <button id="smu_prev_btn">${SVG.prev}</button>
+            <button id="smu_play_btn">${SVG.play}</button>
+            <button id="smu_next_btn">${SVG.next}</button>
+            <button id="smu_list_btn" title="歌单与导入">${SVG.list}</button>
           </div>
         </div>
       `;
       doc.body.appendChild(root);
 
-      root.querySelector('#smu_close_btn').onclick = () => root.remove();
-      root.querySelector('#smu_more_btn').onclick = openPlaylistSheet;
-      root.querySelector('#smu_list_btn').onclick = openPlaylistSheet;
-      root.querySelector('#smu_p_av').onclick = openFriendPicker;
-      root.querySelector('#smu_inv_mini').onclick = openFriendPicker;
-      root.querySelector('#smu_inv_action').onclick = () => {
-        if (partner && !partner.joined) {
-          bindPartnerRoom(partner, true);
-          if (win.toastr) win.toastr.info(`已再次向「${partner.name}」发送邀请`, 'Sum好友联机');
-        } else {
-          openFriendPicker();
-        }
-      };
-      root.querySelector('#smu_play_btn').onclick = () => {
+      const togglePlay = () => {
         if (!audio.src) { openPlaylistSheet(); return; }
         if (audio.paused) audio.play().then(() => broadcastState('play')).catch(() => {});
         else { audio.pause(); broadcastState('pause'); }
+      };
+      const step = d => {
+        const list = loadList(); if (!list.length) { openPlaylistSheet(); return; }
+        const i = list.findIndex(x => x.url === curTrack.url);
+        playTrack(list[(i + d + list.length) % list.length]);
+      };
+
+      root.querySelector('#smu_close_btn').onclick = () => root.remove();
+      root.querySelector('#smu_chat_btn').onclick = () => root.remove();
+      root.querySelector('#smu_more_btn').onclick = openPlaylistSheet;
+      root.querySelector('#smu_list_btn').onclick = openPlaylistSheet;
+      root.querySelector('#smu_w_menu').onclick = openPlaylistSheet;
+      root.querySelector('#smu_p_av').onclick = openFriendPicker;
+      root.querySelector('#smu_heart_btn').onclick = openFriendPicker;
+      root.querySelector('#smu_play_btn').onclick = togglePlay;
+      root.querySelector('#smu_w_play').onclick = togglePlay;
+      root.querySelector('#smu_w_ok').onclick = togglePlay;
+      root.querySelector('#smu_prev_btn').onclick = () => step(-1);
+      root.querySelector('#smu_w_prev').onclick = () => step(-1);
+      root.querySelector('#smu_next_btn').onclick = () => step(1);
+      root.querySelector('#smu_w_next').onclick = () => step(1);
+      root.querySelector('#smu_loop_btn').onclick = e => {
+        loopOne = !loopOne;
+        e.currentTarget.style.color = loopOne ? '#EF4444' : '#1F2937';
       };
       root.querySelector('#smu_seek').onchange = e => {
         if (!audio.duration) return;
         audio.currentTime = (Number(e.target.value) / 100) * audio.duration;
         broadcastState('seek');
       };
-      const step = d => {
-        const list = loadList(); if (!list.length) return;
-        const i = list.findIndex(x => x.url === curTrack.url);
-        playTrack(list[(i + d + list.length) % list.length]);
-      };
-      root.querySelector('#smu_prev_btn').onclick = () => step(-1);
-      root.querySelector('#smu_next_btn').onclick = () => step(1);
       updateUI();
     });
   }
