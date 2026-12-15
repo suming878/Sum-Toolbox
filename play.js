@@ -1087,3 +1087,219 @@
     if (modal && modal.dataset.sumFriendsInjected !== '1') injectFriendsTab(modal);
   }, 300);
 })();
+// ========== Sum好友私聊扩展补丁：URL表情包 + 相册发图 (v1.1) ==========
+(function () {
+  const win = window.parent || window;
+  const doc = win.document;
+  if (win.__st_sum_chat_media_v11) return;
+  win.__st_sum_chat_media_v11 = true;
+
+  const K_STICKERS = 'st_sum_custom_stickers_v1';
+  const lsGet = (k) => { try { return win.localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { win.localStorage.setItem(k, v); } catch (e) {} };
+
+  function loadStickers() {
+    try { return JSON.parse(lsGet(K_STICKERS) || '[]'); } catch (e) { return []; }
+  }
+  function saveStickers(arr) {
+    lsSet(K_STICKERS, JSON.stringify(arr));
+  }
+
+  // 1. 相册图片压缩（控制在 380px / ~20KB，防断连卡顿）
+  function compressImg(file, cb) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 380;
+        const scale = Math.min(maxSide / img.width, maxSide / img.height, 1);
+        const cv = doc.createElement('canvas');
+        cv.width = Math.round(img.width * scale);
+        cv.height = Math.round(img.height * scale);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        cb(cv.toDataURL('image/jpeg', 0.68));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // 2. 点击图片/表情包全屏预览
+  function previewImage(src) {
+    const old = doc.getElementById('sum_img_preview_ov');
+    if (old) old.remove();
+    const ov = doc.createElement('div');
+    ov.id = 'sum_img_preview_ov';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML = `<img src="${src}" style="max-width:95vw;max-height:88vh;border-radius:10px;object-fit:contain;">`;
+    ov.onclick = () => ov.remove();
+    doc.body.appendChild(ov);
+  }
+
+  // 3. 发送 [IMG:...] 消息
+  function sendImgCode(src) {
+    const inp = doc.getElementById('sum_fr_chat_inp');
+    const sendBtn = doc.getElementById('sum_fr_chat_send');
+    if (inp && sendBtn) {
+      inp.value = `[IMG:${src}]`;
+      sendBtn.click();
+    }
+  }
+
+  // 4. 自动把聊天框里的 [IMG:data:...] 和 [IMG:https://...] 渲染成图片
+  function renderImagesInChat() {
+    const box = doc.getElementById('sum_fr_msg_box');
+    if (!box) return;
+    box.querySelectorAll('div').forEach(el => {
+      if (el.dataset.sumImgParsed === '1' || el.children.length > 0) return;
+      const txt = (el.textContent || '').trim();
+      const isDataImg = txt.startsWith('[IMG:data:image/') && txt.endsWith(']');
+      const isUrlImg = (txt.startsWith('[IMG:http://') || txt.startsWith('[IMG:https://')) && txt.endsWith(']');
+      if (!isDataImg && !isUrlImg) return;
+
+      const src = txt.slice(5, -1);
+      el.dataset.sumImgParsed = '1';
+      el.style.padding = '3px';
+      el.style.background = 'transparent';
+      el.style.boxShadow = 'none';
+      el.innerHTML = '';
+
+      const img = doc.createElement('img');
+      img.src = src;
+      img.style.cssText = isUrlImg
+        ? 'max-width:135px;max-height:135px;border-radius:10px;display:block;object-fit:contain;cursor:pointer;'
+        : 'max-width:190px;max-height:220px;border-radius:12px;display:block;object-fit:cover;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.1);';
+      img.onclick = () => previewImage(src);
+      el.appendChild(img);
+    });
+  }
+
+  // 5. 注入「表情」与「图片」按钮及 URL 表情包面板
+  let manageMode = false;
+
+  function renderStickerGrid(grid) {
+    const list = loadStickers();
+    grid.innerHTML = '';
+    if (!list.length) {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#9CA3AF;font-size:11.5px;padding:18px 0;">暂无表情包，点右上角「+ 添加URL」粘贴图片链接</div>';
+      return;
+    }
+    list.forEach((url, idx) => {
+      const cell = doc.createElement('div');
+      cell.style.cssText = 'position:relative;aspect-ratio:1/1;background:#FFF;border-radius:10px;overflow:hidden;border:1px solid #E5E7EB;cursor:pointer;display:flex;align-items:center;justify-content:center;';
+      cell.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+      if (manageMode) {
+        const del = doc.createElement('span');
+        del.textContent = '✕';
+        del.style.cssText = 'position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(220,38,38,.9);color:#FFF;font-size:11px;display:flex;align-items:center;justify-content:center;';
+        cell.appendChild(del);
+        cell.onclick = () => {
+          const next = loadStickers();
+          next.splice(idx, 1);
+          saveStickers(next);
+          renderStickerGrid(grid);
+        };
+      } else {
+        cell.onclick = () => {
+          sendImgCode(url);
+          const panel = doc.getElementById('sum_fr_emoji_panel');
+          if (panel) panel.style.display = 'none';
+        };
+      }
+      grid.appendChild(cell);
+    });
+  }
+
+  function injectMediaTools() {
+    const tools = doc.querySelector('.sfr-chat-tools');
+    if (!tools || doc.getElementById('sum_fr_emoji_btn')) return;
+    const foot = doc.querySelector('.sfr-chat-foot');
+    if (!foot) return;
+
+    // URL 表情包面板
+    const panel = doc.createElement('div');
+    panel.id = 'sum_fr_emoji_panel';
+    panel.style.cssText = 'display:none;flex-direction:column;gap:8px;padding:9px;margin-bottom:8px;background:#F3F4F6;border-radius:12px;';
+    panel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11.5px;font-weight:600;color:#374151;">自定义表情包 (URL)</span>
+        <div style="display:flex;gap:6px;">
+          <button id="sum_st_add_btn" style="background:#18181B;color:#FFF;border:none;border-radius:7px;padding:3px 9px;font-size:11px;cursor:pointer;">+ 添加URL</button>
+          <button id="sum_st_mgr_btn" style="background:#FFF;color:#4B5563;border:1px solid #D1D5DB;border-radius:7px;padding:3px 9px;font-size:11px;cursor:pointer;">管理</button>
+        </div>
+      </div>
+      <div id="sum_st_add_box" style="display:none;flex-direction:column;gap:6px;">
+        <textarea id="sum_st_url_inp" rows="2" placeholder="粘贴表情包图片链接 (https://...)，支持多条换行" style="width:100%;border:1px solid #D1D5DB;border-radius:8px;padding:6px 8px;font-size:11.5px;outline:none;background:#FFF;color:#111827;box-sizing:border-box;"></textarea>
+        <button id="sum_st_save_btn" style="background:#18181B;color:#FFF;border:none;border-radius:8px;padding:6px 0;font-size:11.5px;font-weight:500;cursor:pointer;">保存到表情包</button>
+      </div>
+      <div id="sum_st_grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:155px;overflow-y:auto;"></div>
+    `;
+    foot.insertBefore(panel, tools);
+
+    const grid = panel.querySelector('#sum_st_grid');
+    const addBox = panel.querySelector('#sum_st_add_box');
+    const urlInp = panel.querySelector('#sum_st_url_inp');
+    const mgrBtn = panel.querySelector('#sum_st_mgr_btn');
+
+    panel.querySelector('#sum_st_add_btn').onclick = () => {
+      addBox.style.display = addBox.style.display === 'none' ? 'flex' : 'none';
+      if (addBox.style.display === 'flex') urlInp.focus();
+    };
+    panel.querySelector('#sum_st_save_btn').onclick = () => {
+      const raw = (urlInp.value || '').trim();
+      if (!raw) return;
+      const urls = raw.split(/[\n,\s]+/).map(s => s.trim()).filter(u => /^https?:\/\//i.test(u));
+      if (!urls.length) return win.alert('请输入以 http:// 或 https:// 开头的图片链接');
+      const cur = loadStickers();
+      const merged = Array.from(new Set([...urls, ...cur]));
+      saveStickers(merged);
+      urlInp.value = '';
+      addBox.style.display = 'none';
+      manageMode = false;
+      mgrBtn.textContent = '管理';
+      renderStickerGrid(grid);
+    };
+    mgrBtn.onclick = () => {
+      manageMode = !manageMode;
+      mgrBtn.textContent = manageMode ? '完成' : '管理';
+      renderStickerGrid(grid);
+    };
+
+    // 表情按钮
+    const emBtn = doc.createElement('button');
+    emBtn.id = 'sum_fr_emoji_btn';
+    emBtn.className = 'sfr-mini-pill';
+    emBtn.textContent = '表情';
+    emBtn.onclick = () => {
+      const open = panel.style.display === 'none';
+      panel.style.display = open ? 'flex' : 'none';
+      if (open) renderStickerGrid(grid);
+    };
+    tools.appendChild(emBtn);
+
+    // 相册发图按钮
+    const fileInp = doc.createElement('input');
+    fileInp.type = 'file';
+    fileInp.accept = 'image/*';
+    fileInp.style.display = 'none';
+    fileInp.onchange = (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      compressImg(f, (dataUrl) => sendImgCode(dataUrl));
+      fileInp.value = '';
+    };
+    foot.appendChild(fileInp);
+
+    const imgBtn = doc.createElement('button');
+    imgBtn.id = 'sum_fr_img_btn';
+    imgBtn.className = 'sfr-mini-pill';
+    imgBtn.textContent = '图片';
+    imgBtn.onclick = () => fileInp.click();
+    tools.appendChild(imgBtn);
+  }
+
+  win.setInterval(() => {
+    injectMediaTools();
+    renderImagesInChat();
+  }, 400);
+})();
