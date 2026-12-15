@@ -1,16 +1,18 @@
 // ==========================================================================
-// 【Sum工具箱独立模块：music.js v3.5 · 纯白 iPod + 精致SVG头像框 + 键盘防乱排版 + VIP换源】
+// 【Sum工具箱独立模块：music.js v3.6 · 纯白 iPod + 网易云VIP扫码登录 + 10款SVG头像框 + 彻底防键盘挤压】
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_music_v35) return;
-  win.__st_sum_music_v35 = true;
+  if (win.__st_sum_music_v36) return;
+  win.__st_sum_music_v36 = true;
 
   const K_MY_ID = 'st_sum_friend_myid_v1';
   const K_PLAYLIST = 'st_sum_music_playlist_v3';
   const K_STATS = 'st_sum_music_stats_v2';
   const K_SHOP = 'st_sum_music_shop_v1';
+  const K_WY_COOKIE = 'st_sum_wy_vip_cookie_v1';
+  const K_WY_API = 'st_sum_wy_api_base_v1';
   const TOPIC_PRE = 'st_sum_cloud_v6/music/';
   const INV_PRE = 'st_sum_cloud_v6/music_inv/';
 
@@ -28,27 +30,58 @@
   const loadShop = () => { try { return Object.assign({}, DEFAULT_SHOP, JSON.parse(lsGet(K_SHOP) || '{}')); } catch (e) { return { ...DEFAULT_SHOP }; } };
   const saveShop = s => lsSet(K_SHOP, JSON.stringify(s));
 
-  // 全新精致纯矢量 SVG 头像框（viewBox 80x80，精准贴合 54px 圆形头像外圈）
+  // 网易云公共 API 节点池（支持扫码登录 & VIP 完整音源）
+  const DEFAULT_WY_APIS = [
+    'https://netease-cloud-music-api-beta-lyart.vercel.app',
+    'https://music-api.heheda.top',
+    'https://ncm.zhenxin.me'
+  ];
+  function getWyApis() {
+    const custom = (lsGet(K_WY_API) || '').trim().replace(/\/+$/, '');
+    return custom ? [custom, ...DEFAULT_WY_APIS] : DEFAULT_WY_APIS;
+  }
+
+  // 10 款精致纯矢量 SVG 头像框（价格梯度 10 ~ 120 星星）
   const FRAMES = [
     { id: 'none', name: '无框', price: 0, svg: '' },
     {
-      id: 'ribbon', name: '丝带蝴蝶结', price: 5,
+      id: 'ribbon', name: '丝带蝴蝶结', price: 10,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#FBCFE8" stroke-width="1.6"/><circle cx="40" cy="40" r="31.5" stroke="#FCE7F3" stroke-width="1" stroke-dasharray="3 3"/><path d="M40 11 C35 6, 27 8, 29 13 C31 16, 37 14, 40 12 Z" fill="#F9A8D4" stroke="#F472B6" stroke-width="1"/><path d="M40 11 C45 6, 53 8, 51 13 C49 16, 43 14, 40 12 Z" fill="#F9A8D4" stroke="#F472B6" stroke-width="1"/><circle cx="40" cy="11.5" r="2.2" fill="#FFFFFF" stroke="#F472B6" stroke-width="1"/><path d="M38.5 13.5 L35 19 M41.5 13.5 L45 19" stroke="#F472B6" stroke-width="1.2" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'bunny', name: '软萌兔耳', price: 10,
+      id: 'cat', name: '软萌猫耳', price: 18,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#E5E7EB" stroke-width="1.5"/><path d="M19 25 L22 10 L33 17 Z" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.4" stroke-linejoin="round"/><path d="M22.5 22 L24 14 L30 18 Z" fill="#FBCFE8"/><path d="M61 25 L58 10 L47 17 Z" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.4" stroke-linejoin="round"/><path d="M57.5 22 L56 14 L50 18 Z" fill="#FBCFE8"/></svg>`
+    },
+    {
+      id: 'bunny', name: '软萌兔耳', price: 25,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#E5E7EB" stroke-width="1.5"/><path d="M27 16 C23 4, 31 2, 34 13" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.5" stroke-linejoin="round"/><path d="M28.5 14.5 C26.5 7, 30.5 6.5, 32 13" fill="#FBCFE8"/><path d="M53 16 C57 4, 49 2, 46 13" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.5" stroke-linejoin="round"/><path d="M51.5 14.5 C53.5 7, 49.5 6.5, 48 13" fill="#FBCFE8"/><circle cx="20" cy="56" r="2" fill="#FBCFE8"/><circle cx="60" cy="56" r="2" fill="#FBCFE8"/></svg>`
     },
     {
-      id: 'starlight', name: '星轨银环', price: 15,
+      id: 'sakura', name: '樱花花环', price: 35,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#FBCFE8" stroke-width="1.4"/><g fill="#FCE7F3" stroke="#F472B6" stroke-width="0.9"><circle cx="20" cy="22" r="4"/><circle cx="60" cy="22" r="3.5"/><circle cx="17" cy="54" r="3.2"/><circle cx="62" cy="56" r="4"/></g><circle cx="20" cy="22" r="1.2" fill="#F472B6"/><circle cx="62" cy="56" r="1.2" fill="#F472B6"/></svg>`
+    },
+    {
+      id: 'starlight', name: '星轨银环', price: 45,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#CBD5E1" stroke-width="1.3"/><ellipse cx="40" cy="40" rx="35" ry="13" transform="rotate(-24 40 40)" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2.5" opacity=".75"/><path d="M64 16 L65.4 19.6 L69 21 L65.4 22.4 L64 26 L62.6 22.4 L59 21 L62.6 19.6 Z" fill="#94A3B8"/><path d="M16 56 L17 58.5 L19.5 59.5 L17 60.5 L16 63 L15 60.5 L12.5 59.5 L15 58.5 Z" fill="#CBD5E1"/></svg>`
     },
     {
-      id: 'wings', name: '天使羽翼', price: 25,
+      id: 'devil', name: '暗夜恶魔角', price: 58,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#374151" stroke-width="1.4"/><path d="M21 23 C16 14, 21 8, 28 15" fill="#1F2937" stroke="#111827" stroke-width="1.3" stroke-linejoin="round"/><path d="M59 23 C64 14, 59 8, 52 15" fill="#1F2937" stroke="#111827" stroke-width="1.3" stroke-linejoin="round"/><path d="M62 56 L68 62 L64 64 Z" fill="#1F2937"/></svg>`
+    },
+    {
+      id: 'laurel', name: '月桂金枝', price: 72,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><path d="M18 62 A30 30 0 0 1 18 18" stroke="#D4AF37" stroke-width="1.5" stroke-linecap="round"/><path d="M62 62 A30 30 0 0 0 62 18" stroke="#D4AF37" stroke-width="1.5" stroke-linecap="round"/><g fill="#FEF3C7" stroke="#D4AF37" stroke-width="1"><ellipse cx="11" cy="40" rx="3.5" ry="1.8" transform="rotate(-25 11 40)"/><ellipse cx="13" cy="28" rx="3.5" ry="1.8" transform="rotate(15 13 28)"/><ellipse cx="13" cy="52" rx="3.5" ry="1.8" transform="rotate(-45 13 52)"/><ellipse cx="69" cy="40" rx="3.5" ry="1.8" transform="rotate(25 69 40)"/><ellipse cx="67" cy="28" rx="3.5" ry="1.8" transform="rotate(-15 67 28)"/><ellipse cx="67" cy="52" rx="3.5" ry="1.8" transform="rotate(45 67 52)"/></g></svg>`
+    },
+    {
+      id: 'wings', name: '天使羽翼', price: 88,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29" stroke="#E2E8F0" stroke-width="1.4"/><path d="M12 36 C4 32, 3 41, 10 43 C5 45, 6 51, 13 50 C10 53, 12 57, 17 54" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" stroke-linejoin="round"/><path d="M68 36 C76 32, 77 41, 70 43 C75 45, 74 51, 67 50 C70 53, 68 57, 63 54" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="40" cy="7.5" rx="9" ry="2.5" stroke="#FCD34D" stroke-width="1.4"/></svg>`
     },
     {
-      id: 'crown', name: '珍珠皇冠', price: 40,
+      id: 'moon', name: '星月垂链', price: 105,
+      svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#CBD5E1" stroke-width="1.3"/><path d="M22 14 A7 7 0 1 0 30 22 A5.2 5.2 0 1 1 22 14 Z" fill="#FDE68A" stroke="#D97706" stroke-width="1"/><path d="M58 60 L58 70 M63 54 L63 63" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="1.5 1.5"/><circle cx="58" cy="71.5" r="2" fill="#FDE68A" stroke="#D97706" stroke-width="0.9"/><circle cx="63" cy="64.5" r="1.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="0.9"/></svg>`
+    },
+    {
+      id: 'crown', name: '珍珠皇冠', price: 120,
       svg: `<svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="29.5" stroke="#E5C07B" stroke-width="1.4"/><circle cx="40" cy="40" r="32" stroke="#F3E5AB" stroke-width="1" stroke-dasharray="1.5 4.5" stroke-linecap="round"/><path d="M31 13 L33 6 L37.5 10 L40 4.5 L42.5 10 L47 6 L49 13 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2" stroke-linejoin="round"/><circle cx="40" cy="4" r="1.4" fill="#FFFFFF" stroke="#D97706" stroke-width="1"/><circle cx="33" cy="5.5" r="1.1" fill="#FFFFFF" stroke="#D97706" stroke-width="1"/><circle cx="47" cy="5.5" r="1.1" fill="#FFFFFF" stroke="#D97706" stroke-width="1"/></svg>`
     }
   ];
@@ -114,12 +147,27 @@
   }
 
   let client = null, curRoom = '', partner = null, isRemote = false, loopOne = false, liked = false;
-  let curTrack = { title: '未播放歌曲', artist: '点右下角导入网易云歌单', cover: '', url: '', swapped: false };
+  let curTrack = { title: '未播放歌曲', artist: '点右下角导入网易云歌单', cover: '', url: '', wyId: '', swapped: false };
   let myBubbleTimer = null, partnerBubbleTimer = null, lastChatStarTs = 0, listenTick = 0;
-  let swapBadgeText = '换源', isSwapping = false;
+  let swapBadgeText = '换源', isSwapping = false, qrTimer = null;
   const swappedTrackKeys = new Set();
 
-  // ========== VIP 30秒试听自动换源 ==========
+  // ========== 网易云 VIP 音源直取 + 免费换源 ==========
+  async function fetchWyVipUrl(songId) {
+    const cookie = (lsGet(K_WY_COOKIE) || '').trim();
+    if (!songId || !cookie) return '';
+    for (const base of getWyApis()) {
+      try {
+        const r = await win.fetch(`${base}/song/url/v1?id=${songId}&level=exhigh&cookie=${encodeURIComponent(cookie)}&timestamp=${Date.now()}`);
+        if (!r.ok) continue;
+        const j = await r.json();
+        const u = j?.data?.[0]?.url;
+        if (u && /^https?:\/\//i.test(u)) return u.replace(/^http:\/\//i, 'https://');
+      } catch (e) {}
+    }
+    return '';
+  }
+
   async function searchFullAudioUrl(title, artist) {
     const cleanTitle = String(title || '').replace(/\s*[\(（\[【].*?[\)）\]】]/g, '').trim();
     const cleanArtist = String(artist || '').split(/[/,&、]/)[0].trim();
@@ -141,40 +189,33 @@
         }
       } catch (e) {}
     }
-
-    const metings = [
-      `https://api.i-meto.com/meting/api?server=kugou&type=search&id=${kw}`,
-      `https://api.injahow.cn/meting/?server=tencent&type=search&id=${kw}`
-    ];
-    for (const api of metings) {
-      try {
-        const r = await win.fetch(api);
-        if (!r.ok) continue;
-        const arr = await r.json();
-        if (Array.isArray(arr) && arr.length && arr[0].url) return arr[0].url;
-      } catch (e) {}
-    }
     return '';
   }
 
   async function trySwapSource(force = false) {
-    if (!curTrack || !curTrack.title || !curTrack.url || isSwapping) return;
+    if (!curTrack || !curTrack.title || isSwapping) return;
     const key = `${curTrack.title}_${curTrack.artist}`;
     if (!force && (curTrack.swapped || swappedTrackKeys.has(key))) return;
 
     isSwapping = true;
     swappedTrackKeys.add(key);
-    swapBadgeText = '换源中...';
+    swapBadgeText = '解析中...';
     updateUI();
 
-    const newUrl = await searchFullAudioUrl(curTrack.title, curTrack.artist);
+    let newUrl = '';
+    if (curTrack.wyId && lsGet(K_WY_COOKIE)) {
+      newUrl = await fetchWyVipUrl(curTrack.wyId);
+    }
+    if (!newUrl) {
+      newUrl = await searchFullAudioUrl(curTrack.title, curTrack.artist);
+    }
     isSwapping = false;
 
     if (newUrl && newUrl !== curTrack.url) {
       const oldUrl = curTrack.url;
       curTrack.url = newUrl;
       curTrack.swapped = true;
-      swapBadgeText = '完整源';
+      swapBadgeText = lsGet(K_WY_COOKIE) && curTrack.wyId ? 'VIP完整' : '完整源';
 
       const list = loadList();
       const idx = list.findIndex(x => x.url === oldUrl || (x.title === curTrack.title && x.artist === curTrack.artist));
@@ -194,11 +235,92 @@
 
   audio.addEventListener('loadedmetadata', () => {
     if (audio.duration > 0 && audio.duration < 48 && !curTrack.swapped) trySwapSource(false);
-    else if (audio.duration >= 48) { swapBadgeText = curTrack.swapped ? '完整源' : '完整'; updateUI(); }
+    else if (audio.duration >= 48) { swapBadgeText = curTrack.swapped ? 'VIP完整' : '完整'; updateUI(); }
   });
   audio.addEventListener('error', () => {
     if (curTrack && curTrack.title && !curTrack.swapped) trySwapSource(false);
   });
+
+  // ========== 网易云扫码登录弹窗 ==========
+  function openWyQrModal(onLoggedIn) {
+    doc.getElementById('sum_wy_qr_ov')?.remove();
+    win.clearInterval(qrTimer);
+    const ov = doc.createElement('div'); ov.id = 'sum_wy_qr_ov'; ov.className = 'smu-sheet-ov';
+    const hasCookie = !!lsGet(K_WY_COOKIE);
+    ov.innerHTML = `
+      <div class="smu-sheet" style="align-items:center;text-align:center;">
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:15px;font-weight:700;color:#111827;">网易云 VIP 扫码登录</span>
+          <button id="smu_qr_c" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">关闭</button>
+        </div>
+        <div id="smu_qr_box" style="width:176px;height:176px;border-radius:14px;background:#F7F8FA;border:1px solid #ECEEF2;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+          <span style="font-size:12px;color:#9CA3AF;">正在获取二维码...</span>
+        </div>
+        <div id="smu_qr_st" style="font-size:12px;color:#4B5563;">请用网易云音乐 App 扫码确认登录（凭证仅存本地）</div>
+        <div style="width:100%;display:flex;gap:6px;">
+          <input id="smu_qr_api" value="${lsGet(K_WY_API) || ''}" placeholder="可选：自定义网易云API地址 (留空用默认)" style="flex:1;background:#F7F8FA;border:1px solid #E5E7EB;border-radius:10px;padding:7px 10px;font-size:11.5px;outline:none;">
+          <button id="smu_qr_ref" style="background:#18181B;color:#FFF;border:none;border-radius:10px;padding:0 12px;font-size:11.5px;font-weight:600;cursor:pointer;">刷新码</button>
+        </div>
+        ${hasCookie ? `<button id="smu_qr_out" style="background:#FEF2F2;color:#EF4444;border:none;border-radius:99px;padding:6px 14px;font-size:11.5px;font-weight:600;cursor:pointer;">退出当前 VIP 登录</button>` : ''}
+      </div>
+    `;
+    doc.body.appendChild(ov);
+    const close = () => { win.clearInterval(qrTimer); ov.remove(); };
+    ov.onclick = e => { if (e.target === ov) close(); };
+    ov.querySelector('#smu_qr_c').onclick = close;
+    const outBtn = ov.querySelector('#smu_qr_out');
+    if (outBtn) outBtn.onclick = () => { lsSet(K_WY_COOKIE, ''); close(); onLoggedIn && onLoggedIn(); };
+
+    async function loadQr() {
+      win.clearInterval(qrTimer);
+      const box = ov.querySelector('#smu_qr_box');
+      const stEl = ov.querySelector('#smu_qr_st');
+      box.innerHTML = '<span style="font-size:12px;color:#9CA3AF;">正在连接节点...</span>';
+
+      for (const base of getWyApis()) {
+        try {
+          const kr = await win.fetch(`${base}/login/qr/key?timestamp=${Date.now()}`);
+          if (!kr.ok) continue;
+          const kj = await kr.json();
+          const unikey = kj?.data?.unikey;
+          if (!unikey) continue;
+
+          const cr = await win.fetch(`${base}/login/qr/create?key=${encodeURIComponent(unikey)}&qrimg=true&timestamp=${Date.now()}`);
+          if (!cr.ok) continue;
+          const cj = await cr.json();
+          const qrimg = cj?.data?.qrimg;
+          if (!qrimg) continue;
+
+          box.innerHTML = `<img src="${qrimg}" style="width:100%;height:100%;object-fit:contain;">`;
+          stEl.textContent = '请打开网易云音乐 App 扫码并确认';
+
+          qrTimer = win.setInterval(async () => {
+            try {
+              const chk = await win.fetch(`${base}/login/qr/check?key=${encodeURIComponent(unikey)}&timestamp=${Date.now()}`);
+              const chj = await chk.json();
+              if (chj.code === 800) { stEl.textContent = '二维码已过期，请点「刷新码」'; win.clearInterval(qrTimer); }
+              else if (chj.code === 802) { stEl.textContent = '已扫码，请在手机网易云上点确认登录'; }
+              else if (chj.code === 803 && chj.cookie) {
+                lsSet(K_WY_COOKIE, chj.cookie);
+                stEl.textContent = '登录成功！已解锁 VIP 完整版播放';
+                win.clearInterval(qrTimer);
+                win.setTimeout(() => { close(); onLoggedIn && onLoggedIn(); }, 900);
+              }
+            } catch (e) {}
+          }, 2500);
+          return;
+        } catch (e) {}
+      }
+      box.innerHTML = '<span style="font-size:11.5px;color:#EF4444;padding:12px;">公共节点暂时繁忙</span>';
+      stEl.textContent = '公共节点限流，可稍后再试或在下方填入自定义网易云 API 地址';
+    }
+
+    ov.querySelector('#smu_qr_ref').onclick = () => {
+      lsSet(K_WY_API, (ov.querySelector('#smu_qr_api').value || '').trim());
+      loadQr();
+    };
+    loadQr();
+  }
 
   function addStars(n = 1) {
     const shop = loadShop();
@@ -226,7 +348,7 @@
     if (client) return;
     loadMQTT(() => {
       client = win.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-        clientId: `sum_mu35_${myId}_${Math.random().toString(16).slice(2, 6)}`,
+        clientId: `sum_mu36_${myId}_${Math.random().toString(16).slice(2, 6)}`,
         clean: true, keepalive: 30, reconnectPeriod: 3000
       });
       client.on('connect', () => {
@@ -254,7 +376,7 @@
     if (!client || !client.connected || !curRoom || isRemote || (partner && partner.isChar)) return;
     const payload = {
       from: myId, action,
-      title: curTrack.title, artist: curTrack.artist || '', cover: curTrack.cover || '', url: curTrack.url,
+      title: curTrack.title, artist: curTrack.artist || '', cover: curTrack.cover || '', url: curTrack.url, wyId: curTrack.wyId || '',
       playing: !audio.paused, time: audio.currentTime || 0, ts: Date.now()
     };
     try { client.publish(`${TOPIC_PRE}${curRoom}`, JSON.stringify(payload), { qos: 0, retain: true }); } catch (e) {}
@@ -264,7 +386,7 @@
     isRemote = true;
     try {
       if (d.url && d.url !== curTrack.url) {
-        curTrack = { title: d.title || '好友分享的音乐', artist: d.artist || '未知歌手', cover: d.cover || '', url: d.url, swapped: false };
+        curTrack = { title: d.title || '好友分享的音乐', artist: d.artist || '未知歌手', cover: d.cover || '', url: d.url, wyId: d.wyId || '', swapped: false };
         swapBadgeText = '换源';
         audio.src = d.url;
       }
@@ -320,8 +442,9 @@
     if (!clean) return;
     showAvatarBubble('me', clean);
 
+    // 调慢节奏：发气泡每 60 秒最多 +1 星星
     const now = Date.now();
-    if (now - lastChatStarTs > 10000) { lastChatStarTs = now; addStars(1); }
+    if (now - lastChatStarTs > 60000) { lastChatStarTs = now; addStars(1); }
 
     if (!partner) return;
     if (!partner.isChar) {
@@ -353,6 +476,7 @@
     playTrack(list[(idx + 1) % list.length]);
   });
 
+  // 调慢节奏：一起听歌每满 5 分钟（300 秒）+1 星星
   win.setInterval(() => {
     if (!audio.paused && partner && partner.id) {
       const stats = loadStats();
@@ -360,7 +484,7 @@
       stats[partner.id].sec += 1;
       saveStats(stats);
       listenTick += 1;
-      if (listenTick >= 60) { listenTick = 0; addStars(1); }
+      if (listenTick >= 300) { listenTick = 0; addStars(1); }
       else updateUI();
     }
   }, 1000);
@@ -375,15 +499,13 @@
   }
 
   function injectCSS() {
-    if (doc.getElementById('sum_music_v35_css')) return;
+    if (doc.getElementById('sum_music_v36_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_music_v35_css';
+    st.id = 'sum_music_v36_css';
     st.textContent = `
       @keyframes smuBump { 0%{transform:scale(1)} 40%{transform:scale(1.18)} 100%{transform:scale(1)} }
-      /* 锁定主屏高度为 100lvh，手机软键盘弹出时绝不挤压页面排版 */
       #sum_music_full {
         position: fixed; top: 0; left: 0; right: 0;
-        height: 100vh; height: 100lvh;
         z-index: 999998; background: #F9FAFC;
         display: flex; flex-direction: column; justify-content: space-between;
         padding: calc(env(safe-area-inset-top, 0px) + 10px) 22px calc(env(safe-area-inset-bottom, 0px) + 14px);
@@ -399,11 +521,10 @@
       }
       .smu-star-pill.bump { animation: smuBump 0.35s ease; }
 
-      .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; margin-top: -2px; position: relative; z-index: 5; }
+      .smu-head-av { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; position: relative; z-index: 5; }
       .smu-av-pair { display: flex; align-items: flex-start; justify-content: center; gap: 26px; }
       .smu-av-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
 
-      /* 精致 SVG 头像框外层 */
       .smu-av-box { position: relative; width: 54px; height: 54px; overflow: visible; cursor: pointer; }
       .smu-av-deco { position: absolute; inset: -13px; pointer-events: none; z-index: 3; }
       .smu-av-deco svg { width: 100%; height: 100%; display: block; overflow: visible; }
@@ -492,7 +613,6 @@
 
       .smu-bottom { flex: none; display: flex; flex-direction: column; gap: 12px; }
 
-      /* 独立悬浮气泡输入条（随软键盘自动浮起，绝不挤乱主界面） */
       #smu_chat_float {
         position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
         z-index: 999999; display: none; align-items: center; gap: 8px;
@@ -586,10 +706,10 @@
           </div>
           <div style="background:#F7F8FA;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <div style="font-size:11.5px;color:#6B7280;line-height:1.45;">
-              <div>一起听歌每满 1 分钟 +1 星星</div>
-              <div>发送气泡耳语每条 +1 星星</div>
+              <div>一起听歌每满 5 分钟 +1 星星</div>
+              <div>发送气泡耳语每分钟 +1 星星</div>
             </div>
-            <button id="smu_sh_checkin" style="background:${checked ? '#E5E7EB' : '#18181B'};color:${checked ? '#9CA3AF' : '#FFF'};border:none;border-radius:99px;padding:6px 13px;font-size:12px;font-weight:600;cursor:pointer;flex:none;">${checked ? '今日已签' : '签到 +5'}</button>
+            <button id="smu_sh_checkin" style="background:${checked ? '#E5E7EB' : '#18181B'};color:${checked ? '#9CA3AF' : '#FFF'};border:none;border-radius:99px;padding:6px 13px;font-size:12px;font-weight:600;cursor:pointer;flex:none;">${checked ? '今日已签' : '签到 +3'}</button>
           </div>
           <div class="smu-shop-grid" id="smu_sh_grid"></div>
         </div>
@@ -597,7 +717,7 @@
       ov.querySelector('#smu_sh_close').onclick = () => ov.remove();
       ov.querySelector('#smu_sh_checkin').onclick = () => {
         if (checked) return;
-        const s = loadShop(); s.stars = (s.stars || 0) + 5; s.lastCheckin = today;
+        const s = loadShop(); s.stars = (s.stars || 0) + 3; s.lastCheckin = today;
         saveShop(s); renderShop(); updateUI();
       };
 
@@ -728,19 +848,15 @@
       if (!uidMatch) { statusEl.textContent = '未识别到有效 UID'; return; }
       const uid = uidMatch[1];
       statusEl.textContent = `正在通过 UID (${uid}) 查找「我喜欢的音乐」...`;
-      const uidApis = [
-        `https://netease-cloud-music-api-beta-lyart.vercel.app/user/playlist?uid=${uid}`,
-        `https://music-api.heheda.top/user/playlist?uid=${uid}`
-      ];
-      for (const api of uidApis) {
+      for (const base of getWyApis()) {
         try {
-          const r = await win.fetch(api);
+          const r = await win.fetch(`${base}/user/playlist?uid=${uid}`);
           if (!r.ok) continue;
           const j = await r.json();
           if (j && Array.isArray(j.playlist) && j.playlist.length) { pid = String(j.playlist[0].id); break; }
         } catch (e) {}
       }
-      if (!pid) { statusEl.textContent = 'UID 查询接口暂时繁忙，请直接复制「我喜欢的音乐」分享链接导入'; return; }
+      if (!pid) { statusEl.textContent = 'UID 查询繁忙，请直接复制「我喜欢的音乐」分享链接导入'; return; }
     } else {
       const m = clean.match(/id=(\d+)/) || clean.match(/(\d{6,})/);
       if (!m) { statusEl.textContent = '未识别到歌单 ID，请粘贴网易云歌单分享链接'; return; }
@@ -758,16 +874,20 @@
         if (!res.ok) continue;
         const data = await res.json();
         if (Array.isArray(data) && data.length) {
-          const imported = data.map(s => ({
-            title: s.name || s.title || '未知歌曲',
-            artist: s.artist || s.author || '未知歌手',
-            cover: s.pic || s.cover || '',
-            url: s.url || '',
-            swapped: false
-          })).filter(x => x.url);
+          const imported = data.map(s => {
+            const idMatch = String(s.url || '').match(/id=(\d+)/);
+            return {
+              title: s.name || s.title || '未知歌曲',
+              artist: s.artist || s.author || '未知歌手',
+              cover: s.pic || s.cover || '',
+              url: s.url || '',
+              wyId: idMatch ? idMatch[1] : '',
+              swapped: false
+            };
+          }).filter(x => x.url);
           if (imported.length) {
             saveList(imported);
-            statusEl.textContent = `导入成功！共 ${imported.length} 首（遇到 VIP 试听将自动换源）`;
+            statusEl.textContent = `导入成功！共 ${imported.length} 首`;
             playTrack(imported[0]);
             onDone && onDone();
             return;
@@ -781,11 +901,15 @@
   function openPlaylistSheet() {
     doc.getElementById('sum_mu_pl_ov')?.remove();
     const ov = doc.createElement('div'); ov.id = 'sum_mu_pl_ov'; ov.className = 'smu-sheet-ov';
+    const hasVip = !!lsGet(K_WY_COOKIE);
     ov.innerHTML = `
       <div class="smu-sheet">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:15.5px;font-weight:700;color:#111827;">歌单与网易云导入</span>
-          <button id="smu_pl_c" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">完成</button>
+          <span style="font-size:15.5px;font-weight:700;color:#111827;">歌单与网易云 VIP</span>
+          <div style="display:flex;gap:6px;">
+            <button id="smu_qr_open" style="background:${hasVip ? '#ECFDF5' : '#18181B'};color:${hasVip ? '#059669' : '#FFF'};border:none;border-radius:99px;padding:5px 12px;font-size:11.5px;font-weight:600;cursor:pointer;">${hasVip ? 'VIP 已登录' : '扫码登 VIP'}</button>
+            <button id="smu_pl_c" style="background:#F3F4F6;color:#4B5563;border:none;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;">完成</button>
+          </div>
         </div>
         <div style="background:#F7F8FA;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:7px;">
           <div style="font-size:12px;font-weight:700;color:#111827;">导入网易云「我喜欢的音乐」/ 歌单</div>
@@ -794,7 +918,7 @@
             <button id="smu_wy_btn_pl" style="flex:1;background:#18181B;color:#FFF;border:none;border-radius:10px;padding:7px 0;font-size:12px;font-weight:600;cursor:pointer;">按歌单链接/ID导入</button>
             <button id="smu_wy_btn_uid" style="flex:1;background:#FFFFFF;color:#111827;border:1px solid #E5E7EB;border-radius:10px;padding:7px 0;font-size:12px;font-weight:600;cursor:pointer;">按用户 UID 导入</button>
           </div>
-          <div id="smu_wy_st" style="font-size:11px;color:#6B7280;">已开启自动换源：播放到 30 秒 VIP 试听时自动搜索完整版</div>
+          <div id="smu_wy_st" style="font-size:11px;color:#6B7280;">${hasVip ? '已登录网易云 VIP，播放 VIP 曲目将优先直取完整版' : '点右上角「扫码登 VIP」可直连你的网易云会员播放完整版'}</div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span style="font-size:12.5px;font-weight:700;color:#374151;">当前歌单</span>
@@ -811,6 +935,7 @@
     doc.body.appendChild(ov);
     ov.onclick = e => { if (e.target === ov) ov.remove(); };
     ov.querySelector('#smu_pl_c').onclick = () => ov.remove();
+    ov.querySelector('#smu_qr_open').onclick = () => { ov.remove(); openWyQrModal(() => openPlaylistSheet()); };
     const addBox = ov.querySelector('#smu_add_box');
     ov.querySelector('#smu_add_t').onclick = () => { addBox.style.display = addBox.style.display === 'none' ? 'flex' : 'none'; };
 
@@ -839,18 +964,31 @@
       const title = (ov.querySelector('#smu_in_name').value || '').trim() || '未命名歌曲';
       const url = (ov.querySelector('#smu_in_url').value || '').trim();
       if (!/^https?:\/\//i.test(url)) return win.alert('请输入 http/https 音频直链');
-      const list = loadList(); list.unshift({ title, artist: '本地直链', cover: '', url, swapped: true }); saveList(list);
+      const list = loadList(); list.unshift({ title, artist: '本地直链', cover: '', url, wyId: '', swapped: true }); saveList(list);
       ov.querySelector('#smu_in_name').value = ''; ov.querySelector('#smu_in_url').value = '';
       addBox.style.display = 'none';
       playTrack(list[0]); renderList();
     };
   }
 
-  function playTrack(track) {
+  async function playTrack(track) {
     if (!track || !track.url) return;
     curTrack = { ...track };
     swapBadgeText = track.swapped ? '完整源' : '换源';
-    audio.src = track.url;
+
+    // 如果已扫码登录网易云 VIP 且有歌曲 ID，直接优先拉取 VIP 完整版
+    if (track.wyId && lsGet(K_WY_COOKIE) && !track.swapped) {
+      swapBadgeText = 'VIP解析...';
+      updateUI();
+      const vipUrl = await fetchWyVipUrl(track.wyId);
+      if (vipUrl) {
+        curTrack.url = vipUrl;
+        curTrack.swapped = true;
+        swapBadgeText = 'VIP完整';
+      }
+    }
+
+    audio.src = curTrack.url;
     audio.play().then(() => broadcastState('play')).catch(() => {});
     updateUI();
   }
@@ -903,7 +1041,6 @@
   audio.addEventListener('play', updateUI);
   audio.addEventListener('pause', updateUI);
 
-  // 动态适配软键盘高度，让悬浮输入条稳稳贴在键盘上方
   function syncFloatChatPos() {
     const bar = doc.getElementById('smu_chat_float');
     if (!bar || !bar.classList.contains('open')) return;
@@ -924,8 +1061,12 @@
       doc.getElementById('sum_music_full')?.remove();
       doc.getElementById('smu_chat_float')?.remove();
 
+      // 关键修复：打开瞬间用像素锁死主容器高度，软键盘弹出时绝对不会挤压头像和 iPod
+      const lockedH = Math.max(win.innerHeight || 0, doc.documentElement.clientHeight || 0, 660);
+
       const root = doc.createElement('div');
       root.id = 'sum_music_full';
+      root.style.height = `${lockedH}px`;
       root.innerHTML = `
         <div class="smu-top">
           <button id="smu_close_btn" class="smu-icon-btn">${SVG.down}</button>
@@ -1027,7 +1168,6 @@
       `;
       doc.body.appendChild(root);
 
-      // 独立的悬浮输入框（挂在 body，不干扰主屏布局）
       const chatFloat = doc.createElement('div');
       chatFloat.id = 'smu_chat_float';
       chatFloat.innerHTML = `
