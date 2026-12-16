@@ -1,11 +1,11 @@
 // ==========================================================================
-// 【Sum工具箱独立模块：phone.js v3.0 · 液态玻璃TG风小手机（时间感知 + 换头像感知 + 多条连发 + 自定义API）】
+// 【Sum工具箱独立模块：phone.js v3.1 · 1:1 复刻 iOS 暗黑极简 TG（时间感知 + 换头像感知 + 自定义API）】
 // ==========================================================================
 (function () {
   const win = window.parent || window;
   const doc = win.document;
-  if (win.__st_sum_phone_v3) return;
-  win.__st_sum_phone_v3 = true;
+  if (win.__st_sum_phone_v31) return;
+  win.__st_sum_phone_v31 = true;
 
   const K_CHARS = 'st_sum_phone_chars_v1';
   const K_MSGS = 'st_sum_phone_msgs_v1';
@@ -37,49 +37,30 @@
     temp: 0.85,
     timeAware: true,
     avatarAware: true,
-    multiBubble: true,
-    wallpaperPreset: 'starry', // 'starry' | 'aurora' | 'dusk' | 'snow' | 'custom'
-    customWallpaper: ''
+    multiBubble: true
   }, loadJSON(K_CFG, {}));
-
-  const WALLPAPERS = {
-    starry: {
-      name: '星夜雾蓝',
-      css: 'radial-gradient(circle at 22% 24%, rgba(186,214,255,0.42) 0%, transparent 40%), radial-gradient(circle at 78% 18%, rgba(148,187,233,0.35) 0%, transparent 42%), radial-gradient(circle at 52% 68%, rgba(130,158,210,0.34) 0%, transparent 48%), radial-gradient(circle at 18% 82%, rgba(203,213,225,0.28) 0%, transparent 38%), linear-gradient(155deg, #2B354B 0%, #3E4C6B 48%, #252E42 100%)'
-    },
-    aurora: {
-      name: '极光深海',
-      css: 'radial-gradient(circle at 25% 20%, rgba(94,234,212,0.26) 0%, transparent 44%), radial-gradient(circle at 80% 72%, rgba(96,165,250,0.32) 0%, transparent 46%), linear-gradient(160deg, #172536 0%, #243B55 50%, #141E30 100%)'
-    },
-    dusk: {
-      name: '暮色微紫',
-      css: 'radial-gradient(circle at 30% 25%, rgba(216,180,254,0.32) 0%, transparent 45%), radial-gradient(circle at 75% 75%, rgba(244,114,182,0.22) 0%, transparent 45%), linear-gradient(160deg, #2A2438 0%, #3F3556 52%, #231E30 100%)'
-    },
-    snow: {
-      name: '柔光银白',
-      css: 'radial-gradient(circle at 20% 25%, rgba(255,255,255,0.9) 0%, transparent 45%), radial-gradient(circle at 80% 70%, rgba(191,219,254,0.6) 0%, transparent 50%), linear-gradient(160deg, #CBD5E1 0%, #94A3B8 100%)'
-    }
-  };
 
   let activeTab = 'msg';
   let activeChatId = null;
   let searchKw = '';
   let isGenerating = false;
-  let replyQuote = null; // { name, text }
+  let replyQuote = null;
 
   const SVG = {
     app: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><line x1="10" y1="18" x2="14" y2="18"/></svg>`,
-    back: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
+    back: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
     down: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
     plus: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`,
-    search: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`,
+    search: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`,
     msg: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`,
     user: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.6 4.8-5 8-5s6.4 1.4 8 5"/></svg>`,
     book: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
     set: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
-    plane: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
-    checks: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>`,
-    replyArrow: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>`,
+    clip: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`,
+    sticker: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 9 9"/></svg>`,
+    mic: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+    sendUp: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>`,
+    checks: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>`,
     imp: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
     refresh: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`
   };
@@ -88,15 +69,6 @@
     if (!ts) return '';
     const d = new Date(ts);
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  }
-
-  function fmtTgTime(ts) {
-    if (!ts) return '';
-    const d = new Date(ts);
-    const now = new Date();
-    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    if (d.toDateString() === now.toDateString()) return `今天 ${hm}`;
-    return `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
   }
 
   function getRealTimeContext(lastTs) {
@@ -111,7 +83,7 @@
       else if (diffMin >= 60) gapTxt = `，距离上次聊天隔了 ${Math.floor(diffMin / 60)} 小时`;
       else if (diffMin >= 15) gapTxt = `，距离上次发消息隔了 ${diffMin} 分钟`;
     }
-    return `当前真实时间：${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${days[now.getDay()]} ${String(h).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}（${period}${gapTxt}）。请自然结合当前时间段来聊天（比如深夜可以关心对方怎么还没睡，但不要刻意报时）。`;
+    return `当前真实时间：${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${days[now.getDay()]} ${String(h).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}（${period}${gapTxt}）。请自然结合当前时间段来聊天，不要刻意报时。`;
   }
 
   function compressImg(file, maxW, cb) {
@@ -148,21 +120,19 @@
     return String(u || '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/i, '').replace(/\/models$/i, '');
   }
 
-  // ========== AI 对话引擎（含真实时间感知 + 换头像感知 + 多条连发） ==========
   async function generateAIReply(charObj) {
     const fullList = msgsMap[charObj.id] || [];
     const prevMsg = fullList.length >= 2 ? fullList[fullList.length - 2] : null;
     const history = fullList.slice(-(cfg.ctxLimit || 22));
     const wbText = getMatchedWorldbookText(history.map(m => m.text).join('\n'));
 
-    // 检测换头像感知
     let avatarNote = '';
     const notifiedAt = (cfg.avatarNotifiedMap && cfg.avatarNotifiedMap[charObj.id]) || 0;
     if (cfg.avatarAware && cfg.avatarChangedAt && cfg.avatarChangedAt > notifiedAt) {
       const desc = (cfg.myAvatarDesc || '').trim();
       avatarNote = desc
-        ? `[系统感知] 对方刚刚更换了新的聊天头像（新头像画面：${desc}）。如果气氛合适，你可以在回复中自然地注意到并提起对方换了新头像。`
-        : `[系统感知] 对方刚刚更换了新的聊天头像。如果气氛合适，你可以自然地随口提一句注意到对方换头像了。`;
+        ? `[系统感知] 对方刚刚更换了新的聊天头像（新头像画面：${desc}）。如果气氛合适，可以在回复中自然地提起。`
+        : `[系统感知] 对方刚刚更换了新的聊天头像。如果气氛合适，可以自然地随口提一句。`;
       if (!cfg.avatarNotifiedMap) cfg.avatarNotifiedMap = {};
       cfg.avatarNotifiedMap[charObj.id] = cfg.avatarChangedAt;
       saveJSON(K_CFG, cfg);
@@ -177,14 +147,14 @@
       avatarNote,
       wbText ? `相关世界观与设定（世界书）：\n${wbText}` : '',
       cfg.multiBubble
-        ? `请完全代入人设，用真实、自然的手机聊天口吻回复（不要加引号、不要写第三人称旁白）。如果需要像真人一样连续发 2~3 条短消息，请用 ||| 分隔每一条消息（单条回复则不需要 |||）。`
+        ? `请完全代入人设，用真实、自然的手机聊天口吻回复（不要加引号、不要写第三人称旁白）。像真人一样连续发 2~3 条短消息时，用 ||| 分隔每一条。`
         : `请完全代入人设，用真实、自然的手机聊天口吻简短回复（不要加引号、不要写旁白动作描写）。`
     ].filter(Boolean).join('\n\n');
 
     const base = normalizeBaseUrl(cfg.apiUrl);
     if (base && cfg.apiKey && cfg.apiModel) {
       const apiMsgs = [{ role: 'system', content: sysPrompt }];
-      history.forEach(m => apiMsgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+      history.forEach(m => apiMsgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.raw || m.text }));
       try {
         const res = await win.fetch(`${base}/chat/completions`, {
           method: 'POST',
@@ -217,7 +187,7 @@
       }
     } catch (e) {}
 
-    return ['还没配置 API 哦，请点消息页右上角齿轮图标填入 API 并拉取模型~'];
+    return ['还没配置 API 哦，请点消息页右上角齿轮图标填入 API 并拉取模型'];
   }
 
   function splitReplies(text) {
@@ -226,72 +196,50 @@
     return parts.length ? parts.slice(0, 4) : [text];
   }
 
-  // ========== 独立全屏设置页（消息右上角设置点开进入） ==========
+  // ========== 独立设置页 ==========
   function openSettingsPage() {
     doc.getElementById('sum_phone_setpage')?.remove();
     const page = doc.createElement('div');
     page.id = 'sum_phone_setpage';
     page.innerHTML = `
       <div class="sph-top">
-        <button id="sp_back" class="tg-back-btn">${SVG.back}<span>返回</span></button>
+        <button id="sp_back" class="tg-back-blue">${SVG.back}<span>返回</span></button>
         <span class="sph-title">设置</span>
         <button id="sp_save_top" class="sph-pill-btn blue">保存</button>
       </div>
       <div class="sp-scroll">
-        <!-- 1. 我的资料与头像（联动换头像感知） -->
         <div class="sp-sec-title">我的资料 · 换头像感知</div>
         <div class="sp-card">
           <div style="display:flex;align-items:center;gap:12px;">
-            <div id="sp_my_av" class="sph-av" style="width:56px;height:56px;cursor:pointer;flex:none;">${cfg.myAvatar ? `<img src="${cfg.myAvatar}">` : (cfg.myName || '我').slice(0, 1)}</div>
-            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">
+            <div id="sp_my_av" class="sph-av" style="width:54px;height:54px;cursor:pointer;flex:none;">${cfg.myAvatar ? `<img src="${cfg.myAvatar}">` : (cfg.myName || '我').slice(0, 1)}</div>
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;">
               <input id="sp_my_name" class="sph-inp" placeholder="我的昵称" value="${cfg.myName || ''}">
-              <span style="font-size:11px;color:#8E8E93;">点左侧头像更换照片，AI 会感知到你换了新头像</span>
+              <span style="font-size:11px;color:#8E8E93;">点头像更换照片，AI 会感知到你换了新头像</span>
             </div>
             <input id="sp_av_file" type="file" accept="image/*" style="display:none;">
           </div>
-          <input id="sp_av_desc" class="sph-inp" placeholder="可选：新头像画面描述（如：一只抱着草莓的猫），AI 会夸得更准" value="${cfg.myAvatarDesc || ''}">
+          <input id="sp_av_desc" class="sph-inp" placeholder="可选：新头像画面描述（如：一只抱着草莓的猫）" value="${cfg.myAvatarDesc || ''}">
           <textarea id="sp_my_per" class="sph-inp" rows="2" placeholder="我的人设（性格、称呼、关系...）" style="resize:none;">${cfg.myPersona || ''}</textarea>
         </div>
 
-        <!-- 2. 智能感知开关 -->
         <div class="sp-sec-title">AI 真实感知与聊天习惯</div>
         <div class="sp-card">
           <div class="sp-row">
-            <div>
-              <div class="sp-row-t">真实时间感知</div>
-              <div class="sp-row-s">AI 会知道当前几点、星期几及隔了多久没聊</div>
-            </div>
+            <div><div class="sp-row-t">真实时间感知</div><div class="sp-row-s">AI 会知道当前几点、星期几及隔了多久没聊</div></div>
             <label class="sp-switch"><input id="sp_sw_time" type="checkbox" ${cfg.timeAware ? 'checked' : ''}><span></span></label>
           </div>
           <div class="sp-div"></div>
           <div class="sp-row">
-            <div>
-              <div class="sp-row-t">换头像感知</div>
-              <div class="sp-row-s">更换头像后，AI 下次聊天会自然提起</div>
-            </div>
+            <div><div class="sp-row-t">换头像感知</div><div class="sp-row-s">更换头像后，AI 下次聊天会自然提起</div></div>
             <label class="sp-switch"><input id="sp_sw_av" type="checkbox" ${cfg.avatarAware ? 'checked' : ''}><span></span></label>
           </div>
           <div class="sp-div"></div>
           <div class="sp-row">
-            <div>
-              <div class="sp-row-t">TG 多条连发模式</div>
-              <div class="sp-row-s">像真人一样一次连发 2~3 条短气泡</div>
-            </div>
+            <div><div class="sp-row-t">TG 多条连发模式</div><div class="sp-row-s">像真人一样一次连发 2~3 条短气泡</div></div>
             <label class="sp-switch"><input id="sp_sw_multi" type="checkbox" ${cfg.multiBubble ? 'checked' : ''}><span></span></label>
           </div>
         </div>
 
-        <!-- 3. 液态玻璃壁纸 -->
-        <div class="sp-sec-title">液态玻璃聊天壁纸</div>
-        <div class="sp-card">
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;" id="sp_wp_grid"></div>
-          <div style="display:flex;gap:8px;margin-top:4px;">
-            <button id="sp_wp_up" class="sph-pill-btn" style="flex:1;justify-content:center;">上传相册壁纸</button>
-            <input id="sp_wp_file" type="file" accept="image/*" style="display:none;">
-          </div>
-        </div>
-
-        <!-- 4. 自定义 API 与模型 -->
         <div class="sp-sec-title">自定义 API · 模型与温度</div>
         <div class="sp-card">
           <div class="sph-field">
@@ -327,48 +275,15 @@
     `;
     doc.body.appendChild(page);
 
-    // 壁纸预设渲染
-    const wpGrid = page.querySelector('#sp_wp_grid');
-    let chosenWp = cfg.wallpaperPreset || 'starry';
-    let chosenCustomWp = cfg.customWallpaper || '';
-    const renderWp = () => {
-      wpGrid.innerHTML = '';
-      Object.entries(WALLPAPERS).forEach(([k, w]) => {
-        const active = chosenWp === k;
-        const it = doc.createElement('div');
-        it.style.cssText = `height:56px;border-radius:12px;background:${w.css};position:relative;cursor:pointer;border:2px solid ${active ? '#3390EC' : 'transparent'};overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;box-sizing:border-box;`;
-        it.innerHTML = `<span style="font-size:10px;font-weight:700;color:#FFF;text-shadow:0 1px 3px rgba(0,0,0,.6);">${w.name}</span>`;
-        it.onclick = () => { chosenWp = k; renderWp(); };
-        wpGrid.appendChild(it);
-      });
-    };
-    renderWp();
-
-    const wpFile = page.querySelector('#sp_wp_file');
-    page.querySelector('#sp_wp_up').onclick = () => wpFile.click();
-    wpFile.onchange = e => {
-      const f = e.target.files?.[0]; if (!f) return;
-      compressImg(f, 720, url => {
-        chosenCustomWp = url; chosenWp = 'custom'; renderWp();
-        if (win.toastr) win.toastr.success('已选择自定义壁纸，点右上角保存生效', '小手机');
-      });
-    };
-
-    // 换头像（记录时间触发换头像感知）
-    let newAv = cfg.myAvatar || '';
-    let avChanged = false;
+    let newAv = cfg.myAvatar || '', avChanged = false;
     const avEl = page.querySelector('#sp_my_av');
     const avFile = page.querySelector('#sp_av_file');
     avEl.onclick = () => avFile.click();
     avFile.onchange = e => {
       const f = e.target.files?.[0]; if (!f) return;
-      compressImg(f, 240, url => {
-        newAv = url; avChanged = true;
-        avEl.innerHTML = `<img src="${url}">`;
-      });
+      compressImg(f, 240, url => { newAv = url; avChanged = true; avEl.innerHTML = `<img src="${url}">`; });
     };
 
-    // 模型拉取
     const sel = page.querySelector('#sp_api_sel');
     const man = page.querySelector('#sp_api_man');
     const stEl = page.querySelector('#sp_api_st');
@@ -410,11 +325,10 @@
       }
     };
 
-    const doSave = () => {
+    page.querySelector('#sp_back').onclick = () => page.remove();
+    page.querySelector('#sp_save_top').onclick = () => {
       const newDesc = (page.querySelector('#sp_av_desc').value || '').trim();
-      if (avChanged || (newDesc && newDesc !== cfg.myAvatarDesc)) {
-        cfg.avatarChangedAt = Date.now();
-      }
+      if (avChanged || (newDesc && newDesc !== cfg.myAvatarDesc)) cfg.avatarChangedAt = Date.now();
       cfg.myAvatar = newAv;
       cfg.myAvatarDesc = newDesc;
       cfg.myName = (page.querySelector('#sp_my_name').value || '').trim() || '我';
@@ -422,8 +336,6 @@
       cfg.timeAware = page.querySelector('#sp_sw_time').checked;
       cfg.avatarAware = page.querySelector('#sp_sw_av').checked;
       cfg.multiBubble = page.querySelector('#sp_sw_multi').checked;
-      cfg.wallpaperPreset = chosenWp;
-      cfg.customWallpaper = chosenCustomWp;
       cfg.apiUrl = (page.querySelector('#sp_api_url').value || '').trim();
       cfg.apiKey = (page.querySelector('#sp_api_key').value || '').trim();
       cfg.apiModel = (man.value || sel.value || '').trim();
@@ -432,64 +344,44 @@
       saveJSON(K_CFG, cfg);
       if (win.toastr) win.toastr.success('设置已保存', '小手机');
       page.remove();
-      if (activeChatId) openChatRoom(activeChatId);
-      else renderMain();
+      renderMain();
     };
-
-    page.querySelector('#sp_back').onclick = () => page.remove();
-    page.querySelector('#sp_save_top').onclick = doSave;
   }
 
   function injectCSS() {
-    if (doc.getElementById('sum_phone_v3_css')) return;
+    if (doc.getElementById('sum_phone_v31_css')) return;
     const st = doc.createElement('style');
-    st.id = 'sum_phone_v3_css';
+    st.id = 'sum_phone_v31_css';
     st.textContent = `
       #sum_phone_full {
         position: fixed; inset: 0; z-index: 999998; background: #FFFFFF;
-        display: flex; flex-direction: column;
-        padding-top: env(safe-area-inset-top, 0px);
+        display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px);
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
         box-sizing: border-box; color: #111827;
       }
       .sph-top {
         height: 50px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
-        background: rgba(255,255,255,0.92); backdrop-filter: blur(14px);
-        border-bottom: 0.5px solid #E5E7EB; flex: none;
+        background: rgba(255,255,255,0.95); border-bottom: 0.5px solid #E5E7EB; flex: none;
       }
       .sph-title { font-size: 17px; font-weight: 700; color: #111827; }
-      .sph-icon-btn {
-        width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent;
-        color: #3390EC; display: flex; align-items: center; justify-content: center; cursor: pointer;
-      }
+      .sph-icon-btn { width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; color: #3390EC; display: flex; align-items: center; justify-content: center; cursor: pointer; }
       .sph-icon-btn.dark { color: #374151; }
-      .sph-pill-btn {
-        background: #F2F3F5; color: #374151; border: none; border-radius: 99px;
-        padding: 6px 13px; font-size: 12px; font-weight: 600; cursor: pointer;
-        display: inline-flex; align-items: center; gap: 4px;
-      }
+      .sph-pill-btn { background: #F2F3F5; color: #374151; border: none; border-radius: 99px; padding: 6px 13px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
       .sph-pill-btn.blue { background: #3390EC; color: #FFFFFF; }
+      .tg-back-blue { border: none; background: transparent; color: #3390EC; font-size: 14.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 1px; cursor: pointer; padding: 4px; }
 
       .sph-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #FFFFFF; }
       .sph-search-wrap { padding: 10px 14px 6px; }
       .sph-search-box { display: flex; align-items: center; gap: 7px; background: #F2F3F5; border-radius: 12px; padding: 8px 12px; color: #8E8E93; }
       .sph-search-box input { flex: 1; border: none; background: transparent; font-size: 13.5px; color: #111827; outline: none; min-width: 0; }
       .sph-quick-row { display: flex; gap: 8px; padding: 6px 14px 10px; }
-      .sph-quick-btn {
-        flex: 1; background: #F7F8FA; border: 1px solid #ECEEF2; border-radius: 12px;
-        padding: 8px 10px; display: flex; align-items: center; justify-content: center; gap: 6px;
-        font-size: 12.5px; font-weight: 600; color: #1F2937; cursor: pointer;
-      }
+      .sph-quick-btn { flex: 1; background: #F7F8FA; border: 1px solid #ECEEF2; border-radius: 12px; padding: 8px 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #1F2937; cursor: pointer; }
       .sph-list { display: flex; flex-direction: column; padding-bottom: 20px; }
       .sph-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; position: relative; }
       .sph-row:active { background: #F4F5F7; }
       .sph-row::after { content: ''; position: absolute; left: 76px; right: 0; bottom: 0; height: 0.5px; background: #EFEFEF; }
       .sph-av-wrap { position: relative; flex: none; }
-      .sph-av {
-        width: 50px; height: 50px; border-radius: 50%; background: #EBF3FE;
-        overflow: hidden; display: flex; align-items: center; justify-content: center;
-        font-size: 17px; font-weight: 700; color: #3390EC;
-      }
+      .sph-av { width: 50px; height: 50px; border-radius: 50%; background: #EBF3FE; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; color: #3390EC; }
       .sph-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .sph-dot { position: absolute; right: 1px; bottom: 1px; width: 12px; height: 12px; border-radius: 50%; background: #34C759; border: 2px solid #FFFFFF; box-sizing: border-box; }
       .sph-row-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -498,31 +390,15 @@
       .sph-time-box { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; color: #8E8E93; flex: none; }
       .sph-sub { font-size: 13px; color: #8E8E93; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-      .sph-nav {
-        height: calc(54px + env(safe-area-inset-bottom, 0px));
-        padding-bottom: env(safe-area-inset-bottom, 0px);
-        background: rgba(255,255,255,0.95); backdrop-filter: blur(12px);
-        border-top: 0.5px solid #E5E7EB;
-        display: grid; grid-template-columns: repeat(4, 1fr); flex: none; box-sizing: border-box;
-      }
-      .sph-nav-item {
-        border: none; background: transparent; color: #8E8E93;
-        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-        font-size: 10.5px; font-weight: 600; cursor: pointer;
-      }
+      .sph-nav { height: calc(54px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); background: #FFFFFF; border-top: 0.5px solid #E5E7EB; display: grid; grid-template-columns: repeat(4, 1fr); flex: none; box-sizing: border-box; }
+      .sph-nav-item { border: none; background: transparent; color: #8E8E93; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; font-weight: 600; cursor: pointer; }
       .sph-nav-item.active { color: #3390EC; }
 
-      /* ========== 独立设置页 ========== */
-      #sum_phone_setpage {
-        position: fixed; inset: 0; z-index: 1000001; background: #F2F2F7;
-        display: flex; flex-direction: column;
-        padding-top: env(safe-area-inset-top, 0px);
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
-        box-sizing: border-box;
-      }
+      /* 独立设置页 */
+      #sum_phone_setpage { position: fixed; inset: 0; z-index: 1000001; background: #F2F2F7; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; box-sizing: border-box; }
       .sp-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px calc(28px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; }
       .sp-sec-title { font-size: 12px; font-weight: 700; color: #6B7280; padding: 4px 4px 0; }
-      .sp-card { background: #FFFFFF; border-radius: 16px; padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.03); }
+      .sp-card { background: #FFFFFF; border-radius: 16px; padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; }
       .sp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .sp-row-t { font-size: 13.5px; font-weight: 600; color: #111827; }
       .sp-row-s { font-size: 11px; color: #8E8E93; margin-top: 2px; }
@@ -534,134 +410,105 @@
       .sp-switch input:checked + span { background: #34C759; }
       .sp-switch input:checked + span::before { transform: translateX(18px); }
 
-      /* ========== 液态玻璃 (Liquid Glass) Telegram 聊天室 ========== */
+      /* ========== 1:1 复刻 iOS 暗黑极简 Telegram 聊天室 ========== */
       #sum_phone_chat {
-        position: fixed; inset: 0; z-index: 999999;
-        display: flex; flex-direction: column;
-        padding-top: env(safe-area-inset-top, 0px);
+        position: fixed; inset: 0; z-index: 999999; background: #000000;
+        display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px);
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
-        box-sizing: border-box; background-size: cover; background-position: center;
+        box-sizing: border-box; color: #FFFFFF;
       }
-      .lg-top {
-        height: 54px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
-        background: rgba(25, 32, 48, 0.34);
-        backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
-        border-bottom: 0.5px solid rgba(255, 255, 255, 0.16); flex: none;
+      .tgd-top {
+        height: 52px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between;
+        background: #1C1C1D; border-bottom: 0.5px solid #2C2C2E; flex: none;
       }
-      .lg-top-btn {
-        width: 34px; height: 34px; border-radius: 50%; border: 0.5px solid rgba(255,255,255,0.22);
-        background: rgba(255,255,255,0.14); color: #FFFFFF;
-        display: flex; align-items: center; justify-content: center; cursor: pointer;
-        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      .tgd-back {
+        border: none; background: transparent; color: #FFFFFF; font-size: 16px; font-weight: 400;
+        display: inline-flex; align-items: center; gap: 1px; cursor: pointer; padding: 4px 2px;
       }
-      .lg-top-av {
-        width: 34px; height: 34px; border-radius: 50%; overflow: hidden; cursor: pointer;
-        border: 1px solid rgba(255,255,255,0.45); background: rgba(255,255,255,0.2);
-        display: flex; align-items: center; justify-content: center; color: #FFF; font-weight: 700; font-size: 13px; flex: none;
+      .tgd-av {
+        width: 36px; height: 36px; border-radius: 50%; background: #3A3A3C;
+        overflow: hidden; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        color: #FFFFFF; font-size: 14px; font-weight: 600; flex: none;
       }
-      .lg-top-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .tgd-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-      .lg-msgs {
+      .tgd-msgs {
         flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-        padding: 12px 10px 16px; display: flex; flex-direction: column; gap: 6px;
+        padding: 10px 10px 14px; display: flex; flex-direction: column; gap: 3px;
       }
-      .lg-row { display: flex; align-items: flex-end; gap: 7px; width: 100%; }
-      .lg-row.me { justify-content: flex-end; }
-      .lg-row.ai { justify-content: flex-start; }
+      .tgd-date-pill {
+        align-self: center; background: #262628; color: #D1D1D6;
+        font-size: 12px; font-weight: 500; padding: 3px 11px; border-radius: 99px;
+        margin: 6px 0 10px;
+      }
+      .tgd-row { display: flex; width: 100%; }
+      .tgd-row.me { justify-content: flex-end; }
+      .tgd-row.ai { justify-content: flex-start; }
+      .tgd-row.gap-top { margin-top: 7px; }
 
-      .lg-av-slot { width: 34px; flex: none; display: flex; align-items: flex-end; }
-      .lg-av {
-        width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
-        border: 1px solid rgba(255,255,255,0.4); box-shadow: 0 3px 10px rgba(0,0,0,0.2);
-        background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center;
-        color: #FFF; font-size: 12px; font-weight: 700;
+      .tgd-bbl {
+        position: relative; max-width: 78%; padding: 8px 11px 7px;
+        border-radius: 17px; font-size: 15px; line-height: 1.42;
+        word-break: break-word; white-space: pre-wrap; color: #FFFFFF; cursor: pointer;
       }
-      .lg-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .tgd-row.ai .tgd-bbl { background: #212123; }
+      .tgd-row.ai.last .tgd-bbl { border-bottom-left-radius: 4px; }
+      .tgd-row.me .tgd-bbl { background: #353538; }
+      .tgd-row.me.last .tgd-bbl { border-bottom-right-radius: 4px; }
 
-      .lg-bbl {
-        max-width: 72%; padding: 8px 12px 7px; border-radius: 19px;
-        font-size: 14px; line-height: 1.46; word-break: break-word; white-space: pre-wrap;
-        backdrop-filter: blur(22px) saturate(165%); -webkit-backdrop-filter: blur(22px) saturate(165%);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+      /* 引用块（还原图里左侧实心白竖线） */
+      .tgd-quote {
+        background: rgba(255, 255, 255, 0.06); border-left: 2.5px solid #FFFFFF;
+        border-radius: 4px; padding: 4px 8px; margin-bottom: 6px;
+        display: flex; flex-direction: column; gap: 1px;
       }
-      .lg-row.ai .lg-bbl {
-        background: rgba(226, 232, 242, 0.56);
-        border: 0.8px solid rgba(255, 255, 255, 0.42);
-        color: #141821; border-bottom-left-radius: 6px;
-      }
-      .lg-row.me .lg-bbl {
-        background: rgba(124, 150, 198, 0.56);
-        border: 0.8px solid rgba(255, 255, 255, 0.34);
-        color: #FFFFFF; border-bottom-right-radius: 6px;
-      }
-      .lg-sender { font-size: 12px; font-weight: 700; color: #FFFFFF; margin-bottom: 2px; text-shadow: 0 1px 3px rgba(0,0,0,0.22); }
-      .lg-quote-in {
-        font-size: 11.5px; padding: 3px 7px; margin-bottom: 4px; border-radius: 6px;
-        background: rgba(0, 0, 0, 0.12); border-left: 2.5px solid rgba(255, 255, 255, 0.75);
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      }
-      .lg-meta {
-        float: right; margin: 5px 0 -2px 9px;
-        display: inline-flex; align-items: center; gap: 2px;
-        font-size: 10.5px; line-height: 1; user-select: none;
-      }
-      .lg-row.ai .lg-meta { color: rgba(255, 255, 255, 0.88); text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
-      .lg-row.me .lg-meta { color: rgba(255, 255, 255, 0.88); }
-      .lg-chk { color: #7DD3FC; display: inline-flex; }
+      .tgd-q-name { font-size: 12.5px; font-weight: 600; color: #FFFFFF; }
+      .tgd-q-txt { font-size: 12.5px; color: #D1D1D6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-      /* 图2 同款：气泡旁的半透明圆形引用/转发小箭头 */
-      .lg-mini-act {
-        width: 26px; height: 26px; border-radius: 50%; flex: none; margin-bottom: 4px;
-        border: 0.5px solid rgba(255,255,255,0.32);
-        background: rgba(255, 255, 255, 0.22); color: #FFFFFF;
-        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-        display: flex; align-items: center; justify-content: center; cursor: pointer;
+      .tgd-meta {
+        float: right; margin: 6px 0 -2px 9px;
+        display: inline-flex; align-items: center; gap: 3px;
+        font-size: 11px; color: #8E8E93; line-height: 1; user-select: none;
       }
-      .lg-mini-act:active { transform: scale(0.9); background: rgba(255,255,255,0.38); }
+      .tgd-chk { color: #FFFFFF; display: inline-flex; opacity: 0.88; }
 
-      /* 液态玻璃底部悬浮输入栏 */
-      .lg-foot {
-        padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+      /* 底部输入栏（还原图里：回形针 + Message 深灰输入框内嵌贴纸标 + 麦克风/发送） */
+      .tgd-foot {
+        background: #1C1C1D; border-top: 0.5px solid #2C2C2E;
+        padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px));
         display: flex; flex-direction: column; gap: 6px; flex: none;
       }
-      .lg-quote-bar {
+      .tgd-q-bar {
         display: none; align-items: center; justify-content: space-between; gap: 8px;
-        padding: 6px 12px; border-radius: 14px;
-        background: rgba(25, 32, 48, 0.45); border: 0.5px solid rgba(255,255,255,0.24);
-        backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-        color: #FFFFFF; font-size: 12px;
+        padding: 4px 10px; border-left: 2.5px solid #FFFFFF; background: #262628; border-radius: 4px;
+        font-size: 12.5px; color: #D1D1D6;
       }
-      .lg-quote-bar.show { display: flex; }
-      .lg-inp-row { display: flex; align-items: center; gap: 8px; }
-      .lg-glass-pill {
-        flex: 1; display: flex; align-items: center; gap: 6px;
-        background: rgba(255, 255, 255, 0.24);
-        border: 0.8px solid rgba(255, 255, 255, 0.38);
-        backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-        border-radius: 22px; padding: 7px 14px; min-width: 0;
+      .tgd-q-bar.show { display: flex; }
+      .tgd-bar-row { display: flex; align-items: center; gap: 10px; }
+      .tgd-foot-ic {
+        border: none; background: transparent; color: #8E8E93;
+        width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+        cursor: pointer; flex: none; padding: 0;
       }
-      .lg-glass-pill input {
-        flex: 1; border: none; background: transparent; font-size: 14px; color: #FFFFFF; outline: none; min-width: 0;
+      .tgd-foot-ic:active { color: #FFFFFF; }
+      .tgd-pill {
+        flex: 1; background: #2C2C2E; border-radius: 19px; padding: 6px 10px 6px 14px;
+        display: flex; align-items: center; gap: 8px; min-width: 0;
       }
-      .lg-glass-pill input::placeholder { color: rgba(255, 255, 255, 0.72); }
-      .lg-send-btn {
-        width: 38px; height: 38px; border-radius: 50%; flex: none;
-        border: 0.8px solid rgba(255,255,255,0.4);
-        background: rgba(51, 144, 236, 0.82); color: #FFFFFF;
-        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-        display: flex; align-items: center; justify-content: center; cursor: pointer;
-        box-shadow: 0 4px 14px rgba(51, 144, 236, 0.35);
+      .tgd-pill input {
+        flex: 1; border: none; background: transparent; color: #FFFFFF;
+        font-size: 15px; outline: none; min-width: 0;
       }
-      .lg-send-btn:active { transform: scale(0.92); }
+      .tgd-pill input::placeholder { color: #8E8E93; }
+      .tgd-send-circle {
+        width: 30px; height: 30px; border-radius: 50%; border: none;
+        background: #FFFFFF; color: #000000; display: flex; align-items: center; justify-content: center;
+        cursor: pointer; flex: none;
+      }
 
-      .tg-back-btn { border: none; background: transparent; color: #3390EC; font-size: 14.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 1px; cursor: pointer; padding: 4px; }
-      .sph-sheet-ov { position: fixed; inset: 0; z-index: 1000002; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
-      .sph-sheet {
-        width: 100%; max-height: 84%; background: #FFFFFF; border-radius: 22px 22px 0 0;
-        padding: 16px 16px calc(20px + env(safe-area-inset-bottom,0px));
-        display: flex; flex-direction: column; gap: 11px; box-sizing: border-box; overflow-y: auto;
-      }
+      /* 通用底部弹窗 */
+      .sph-sheet-ov { position: fixed; inset: 0; z-index: 1000002; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+      .sph-sheet { width: 100%; max-height: 84%; background: #FFFFFF; border-radius: 22px 22px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom,0px)); display: flex; flex-direction: column; gap: 11px; box-sizing: border-box; overflow-y: auto; color: #111827; }
       .sph-field label { display: block; font-size: 12px; font-weight: 700; color: #4B5563; margin-bottom: 5px; }
       .sph-inp { width: 100%; box-sizing: border-box; background: #F7F8FA; border: 1px solid #E5E7EB; border-radius: 12px; padding: 9px 12px; font-size: 13px; color: #111827; outline: none; }
       .sph-wb-card { background: #F7F8FA; border: 1px solid #ECEEF2; border-radius: 14px; padding: 12px 13px; display: flex; flex-direction: column; gap: 7px; }
@@ -669,7 +516,6 @@
     doc.head.appendChild(st);
   }
 
-  // ========== 弹窗：导入酒馆角色卡 ==========
   function openImportCharSheet() {
     const ctx = getCtx();
     const stChars = (ctx && Array.isArray(ctx.characters)) ? ctx.characters : [];
@@ -701,7 +547,6 @@
     });
   }
 
-  // ========== 弹窗：新建 / 编辑自定义 AI 人设 ==========
   function openCustomCharSheet(editChar = null) {
     doc.getElementById('sph_ed_ov')?.remove();
     let imgData = editChar?.avatar || '';
@@ -764,7 +609,6 @@
     };
   }
 
-  // ========== 弹窗：新建 / 编辑世界书词条 ==========
   function openWbSheet(editWb = null) {
     doc.getElementById('sph_wb_ov')?.remove();
     const ov = doc.createElement('div'); ov.id = 'sph_wb_ov'; ov.className = 'sph-sheet-ov';
@@ -790,7 +634,6 @@
     doc.body.appendChild(ov);
     ov.onclick = e => { if (e.target === ov) ov.remove(); };
     ov.querySelector('#sph_wb_c').onclick = () => ov.remove();
-
     const delBtn = ov.querySelector('#sph_wb_del');
     if (delBtn && editWb) delBtn.onclick = () => { worldbooks = worldbooks.filter(x => x.id !== editWb.id); saveJSON(K_WB, worldbooks); ov.remove(); renderMain(); };
     ov.querySelector('#sph_wb_save').onclick = () => {
@@ -805,7 +648,7 @@
     };
   }
 
-  // ========== 液态玻璃 (Liquid Glass) Telegram 聊天窗口 ==========
+  // ========== 1:1 复刻 iOS 暗黑极简 Telegram 聊天室 ==========
   function openChatRoom(charId) {
     const charObj = chars.find(x => x.id === charId);
     if (!charObj) return;
@@ -815,107 +658,98 @@
 
     const room = doc.createElement('div');
     room.id = 'sum_phone_chat';
-    if (cfg.wallpaperPreset === 'custom' && cfg.customWallpaper) {
-      room.style.backgroundImage = `linear-gradient(rgba(15,23,42,0.22), rgba(15,23,42,0.28)), url("${cfg.customWallpaper}")`;
-    } else {
-      room.style.background = (WALLPAPERS[cfg.wallpaperPreset] || WALLPAPERS.starry).css;
-    }
-
     room.innerHTML = `
-      <div class="lg-top">
-        <button id="lg_back" class="lg-top-btn">${SVG.back}</button>
-        <div style="text-align:center;min-width:0;flex:1;padding:0 10px;">
-          <div style="font-size:15.5px;font-weight:700;color:#FFFFFF;text-shadow:0 1px 4px rgba(0,0,0,0.25);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${charObj.name}</div>
-          <div id="lg_st" style="font-size:11px;color:rgba(255,255,255,0.78);">在线</div>
+      <div class="tgd-top">
+        <button id="tgd_back" class="tgd-back">${SVG.back}<span>Back</span></button>
+        <div style="text-align:center;min-width:0;flex:1;padding:0 8px;">
+          <div style="font-size:16px;font-weight:600;color:#FFFFFF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${charObj.name}</div>
+          <div id="tgd_st" style="font-size:12px;color:#8E8E93;margin-top:1px;">last seen just now</div>
         </div>
-        <div style="display:flex;align-items:center;gap:7px;">
-          <button id="lg_set_btn" class="lg-top-btn" title="设置">${SVG.set}</button>
-          <div id="lg_av_btn" class="lg-top-av" title="编辑人设">${charObj.avatar ? `<img src="${charObj.avatar}">` : charObj.name.slice(0, 1)}</div>
-        </div>
+        <div id="tgd_av" class="tgd-av" title="角色资料">${charObj.avatar ? `<img src="${charObj.avatar}">` : charObj.name.slice(0, 1)}</div>
       </div>
 
-      <div id="lg_msgs" class="lg-msgs"></div>
+      <div id="tgd_msgs" class="tgd-msgs"></div>
 
-      <div class="lg-foot">
-        <div id="lg_q_bar" class="lg-quote-bar">
-          <span id="lg_q_txt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
-          <span id="lg_q_x" style="cursor:pointer;padding:0 4px;font-weight:700;">×</span>
+      <div class="tgd-foot">
+        <div id="tgd_q_bar" class="tgd-q-bar">
+          <span id="tgd_q_txt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+          <span id="tgd_q_x" style="cursor:pointer;padding:0 4px;font-weight:700;color:#FFF;">×</span>
         </div>
-        <div class="lg-inp-row">
-          <button id="lg_more_btn" class="lg-top-btn" style="width:38px;height:38px;" title="更多操作">${SVG.plus}</button>
-          <div class="lg-glass-pill">
-            <input id="lg_inp" placeholder="消息" autocomplete="off">
+        <div class="tgd-bar-row">
+          <button id="tgd_clip" class="tgd-foot-ic" title="重生成 / 设置">${SVG.clip}</button>
+          <div class="tgd-pill">
+            <input id="tgd_inp" placeholder="Message" autocomplete="off">
+            <span style="color:#8E8E93;display:flex;flex:none;">${SVG.sticker}</span>
           </div>
-          <button id="lg_send" class="lg-send-btn" type="button">${SVG.plane}</button>
+          <button id="tgd_right_btn" class="tgd-foot-ic" type="button">${SVG.mic}</button>
         </div>
       </div>
     `;
     doc.body.appendChild(room);
 
-    const msgsEl = room.querySelector('#lg_msgs');
-    const stEl = room.querySelector('#lg_st');
-    const inpEl = room.querySelector('#lg_inp');
-    const qBar = room.querySelector('#lg_q_bar');
-    const qTxt = room.querySelector('#lg_q_txt');
+    const msgsEl = room.querySelector('#tgd_msgs');
+    const stEl = room.querySelector('#tgd_st');
+    const inpEl = room.querySelector('#tgd_inp');
+    const rightBtn = room.querySelector('#tgd_right_btn');
+    const qBar = room.querySelector('#tgd_q_bar');
+    const qTxt = room.querySelector('#tgd_q_txt');
+
+    const syncRightBtn = () => {
+      const hasTxt = (inpEl.value || '').trim().length > 0;
+      if (hasTxt) {
+        rightBtn.className = 'tgd-send-circle';
+        rightBtn.innerHTML = SVG.sendUp;
+      } else {
+        rightBtn.className = 'tgd-foot-ic';
+        rightBtn.innerHTML = SVG.mic;
+      }
+    };
+    inpEl.oninput = syncRightBtn;
 
     const updateQuoteBar = () => {
       if (replyQuote) {
-        qTxt.textContent = `回复 ${replyQuote.name}：${replyQuote.text}`;
+        qTxt.textContent = `${replyQuote.name}: ${replyQuote.text}`;
         qBar.classList.add('show');
       } else {
         qBar.classList.remove('show');
       }
     };
-    room.querySelector('#lg_q_x').onclick = () => { replyQuote = null; updateQuoteBar(); };
+    room.querySelector('#tgd_q_x').onclick = () => { replyQuote = null; updateQuoteBar(); };
 
     const renderMsgs = () => {
       const list = msgsMap[charObj.id] || [];
       msgsEl.innerHTML = '';
+      if (list.length) {
+        const pill = doc.createElement('div');
+        pill.className = 'tgd-date-pill';
+        pill.textContent = fmtTime(list[0].ts) || 'Today';
+        msgsEl.appendChild(pill);
+      }
+
       list.forEach((m, idx) => {
         const isMe = m.role === 'user';
         const prev = list[idx - 1];
         const next = list[idx + 1];
-        const isFirstInGroup = !prev || prev.role !== m.role;
-        const isLastInGroup = !next || next.role !== m.role;
+        const isFirst = !prev || prev.role !== m.role;
+        const isLast = !next || next.role !== m.role;
 
         const row = doc.createElement('div');
-        row.className = `lg-row ${isMe ? 'me' : 'ai'}`;
+        row.className = `tgd-row ${isMe ? 'me' : 'ai'} ${isLast ? 'last' : ''} ${isFirst && idx > 0 ? 'gap-top' : ''}`;
 
-        // 左侧头像占位（AI 连发时头像显示在最后一条，与图2一致）
-        if (!isMe) {
-          const avSlot = doc.createElement('div');
-          avSlot.className = 'lg-av-slot';
-          if (isLastInGroup) {
-            avSlot.innerHTML = `<div class="lg-av">${charObj.avatar ? `<img src="${charObj.avatar}">` : charObj.name.slice(0, 1)}</div>`;
-          }
-          row.appendChild(avSlot);
-        }
-
-        // 右侧气泡左侧放圆形小箭头（图2同款）
-        const miniBtn = doc.createElement('button');
-        miniBtn.className = 'lg-mini-act';
-        miniBtn.title = '引用回复';
-        miniBtn.innerHTML = SVG.replyArrow;
-        miniBtn.onclick = () => {
-          replyQuote = { name: isMe ? (cfg.myName || '我') : charObj.name, text: m.text.slice(0, 40) };
+        const bbl = doc.createElement('div');
+        bbl.className = 'tgd-bbl';
+        bbl.onclick = () => {
+          replyQuote = { name: isMe ? (cfg.myName || '我') : charObj.name, text: m.text.slice(0, 42) };
           updateQuoteBar();
           inpEl.focus();
         };
 
-        const bbl = doc.createElement('div');
-        bbl.className = 'lg-bbl';
-
-        if (!isMe && isFirstInGroup) {
-          const sName = doc.createElement('div');
-          sName.className = 'lg-sender';
-          sName.textContent = charObj.name;
-          bbl.appendChild(sName);
-        }
-
-        if (m.quote) {
+        if (m.quoteName && m.quoteText) {
           const qDiv = doc.createElement('div');
-          qDiv.className = 'lg-quote-in';
-          qDiv.textContent = m.quote;
+          qDiv.className = 'tgd-quote';
+          qDiv.innerHTML = `<span class="tgd-q-name"></span><span class="tgd-q-txt"></span>`;
+          qDiv.children[0].textContent = m.quoteName;
+          qDiv.children[1].textContent = m.quoteText;
           bbl.appendChild(qDiv);
         }
 
@@ -924,18 +758,11 @@
         bbl.appendChild(txtSpan);
 
         const meta = doc.createElement('span');
-        meta.className = 'lg-meta';
-        meta.innerHTML = `<span>${fmtTgTime(m.ts)}</span>${isMe ? `<span class="lg-chk">${SVG.checks}</span>` : ''}`;
+        meta.className = 'tgd-meta';
+        meta.innerHTML = `<span>${fmtTime(m.ts)}</span>${isMe ? `<span class="tgd-chk">${SVG.checks}</span>` : ''}`;
         bbl.appendChild(meta);
 
-        if (isMe) {
-          row.appendChild(miniBtn);
-          row.appendChild(bbl);
-        } else {
-          row.appendChild(bbl);
-          row.appendChild(miniBtn);
-        }
-
+        row.appendChild(bbl);
         msgsEl.appendChild(row);
       });
       msgsEl.scrollTop = msgsEl.scrollHeight;
@@ -945,12 +772,12 @@
     const triggerAI = async () => {
       if (isGenerating) return;
       isGenerating = true;
-      stEl.textContent = '正在输入...';
+      stEl.textContent = 'typing...';
       const replies = await generateAIReply(charObj);
 
       if (!Array.isArray(msgsMap[charObj.id])) msgsMap[charObj.id] = [];
       for (let i = 0; i < replies.length; i++) {
-        if (i > 0) await new Promise(r => win.setTimeout(r, 480));
+        if (i > 0) await new Promise(r => win.setTimeout(r, 450));
         msgsMap[charObj.id].push({ role: 'ai', text: replies[i], ts: Date.now() });
         charObj.lastMsg = replies[i];
         charObj.lastTs = Date.now();
@@ -959,17 +786,22 @@
         renderMsgs();
       }
       isGenerating = false;
-      stEl.textContent = '在线';
+      stEl.textContent = 'last seen just now';
     };
 
     const doSend = async () => {
       const txt = (inpEl.value || '').trim();
       if (!txt || isGenerating) return;
       inpEl.value = '';
+      syncRightBtn();
       if (!Array.isArray(msgsMap[charObj.id])) msgsMap[charObj.id] = [];
-      const qStr = replyQuote ? `${replyQuote.name}: ${replyQuote.text}` : '';
-      const sendText = replyQuote ? `[回复「${replyQuote.text}」] ${txt}` : txt;
-      msgsMap[charObj.id].push({ role: 'user', text: txt, raw: sendText, quote: qStr, ts: Date.now() });
+      const rawTxt = replyQuote ? `[回复「${replyQuote.text}」] ${txt}` : txt;
+      msgsMap[charObj.id].push({
+        role: 'user', text: txt, raw: rawTxt,
+        quoteName: replyQuote ? replyQuote.name : '',
+        quoteText: replyQuote ? replyQuote.text : '',
+        ts: Date.now()
+      });
       replyQuote = null;
       updateQuoteBar();
       charObj.lastMsg = txt; charObj.lastTs = Date.now();
@@ -978,14 +810,14 @@
       await triggerAI();
     };
 
-    room.querySelector('#lg_more_btn').onclick = () => {
+    const openChatMenu = () => {
       doc.getElementById('sph_ch_act_ov')?.remove();
       const ov = doc.createElement('div'); ov.id = 'sph_ch_act_ov'; ov.className = 'sph-sheet-ov';
       ov.innerHTML = `
         <div class="sph-sheet" style="gap:8px;">
           <button id="tg_act_regen" class="sph-pill-btn blue" style="width:100%;justify-content:center;padding:11px 0;">重新生成上一条 AI 回复</button>
-          <button id="tg_act_set" class="sph-pill-btn" style="width:100%;justify-content:center;padding:11px 0;">液态玻璃壁纸 · 感知与 API 设置</button>
           <button id="tg_act_edit" class="sph-pill-btn" style="width:100%;justify-content:center;padding:11px 0;">编辑角色人设与头像</button>
+          <button id="tg_act_set" class="sph-pill-btn" style="width:100%;justify-content:center;padding:11px 0;">打开设置（API / 感知 / 资料）</button>
           <button id="tg_act_clr" class="sph-pill-btn" style="width:100%;justify-content:center;padding:11px 0;color:#EF4444;background:#FEF2F2;">清空当前聊天记录</button>
         </div>
       `;
@@ -997,8 +829,8 @@
         while (arr.length && arr[arr.length - 1].role === 'ai') arr.pop();
         saveJSON(K_MSGS, msgsMap); renderMsgs(); triggerAI();
       };
-      ov.querySelector('#tg_act_set').onclick = () => { ov.remove(); openSettingsPage(); };
       ov.querySelector('#tg_act_edit').onclick = () => { ov.remove(); openCustomCharSheet(charObj); };
+      ov.querySelector('#tg_act_set').onclick = () => { ov.remove(); openSettingsPage(); };
       ov.querySelector('#tg_act_clr').onclick = () => {
         if (!win.confirm('确定清空当前聊天记录吗？')) return;
         msgsMap[charObj.id] = charObj.greeting ? [{ role: 'ai', text: charObj.greeting, ts: Date.now() }] : [];
@@ -1008,14 +840,13 @@
       };
     };
 
-    room.querySelector('#lg_back').onclick = () => { activeChatId = null; room.remove(); renderMain(); };
-    room.querySelector('#lg_set_btn').onclick = openSettingsPage;
-    room.querySelector('#lg_av_btn').onclick = () => openCustomCharSheet(charObj);
-    room.querySelector('#lg_send').onclick = doSend;
+    room.querySelector('#tgd_back').onclick = () => { activeChatId = null; room.remove(); renderMain(); };
+    room.querySelector('#tgd_av').onclick = openChatMenu;
+    room.querySelector('#tgd_clip').onclick = openChatMenu;
+    rightBtn.onclick = doSend;
     inpEl.onkeydown = e => { if (e.key === 'Enter') doSend(); };
   }
 
-  // ========== 渲染 4 个主标签页 ==========
   function renderMain() {
     const root = doc.getElementById('sum_phone_full');
     if (!root) return;
@@ -1026,18 +857,11 @@
 
     const rightBtn = root.querySelector('#sph_top_right');
     if (activeTab === 'msg') {
-      rightBtn.style.visibility = 'visible';
-      rightBtn.innerHTML = SVG.set;
-      rightBtn.title = '打开设置';
-      rightBtn.onclick = openSettingsPage;
+      rightBtn.style.visibility = 'visible'; rightBtn.innerHTML = SVG.set; rightBtn.onclick = openSettingsPage;
     } else if (activeTab === 'wb') {
-      rightBtn.style.visibility = 'visible';
-      rightBtn.innerHTML = SVG.plus;
-      rightBtn.onclick = () => openWbSheet();
+      rightBtn.style.visibility = 'visible'; rightBtn.innerHTML = SVG.plus; rightBtn.onclick = () => openWbSheet();
     } else if (activeTab === 'contact') {
-      rightBtn.style.visibility = 'visible';
-      rightBtn.innerHTML = SVG.plus;
-      rightBtn.onclick = () => openCustomCharSheet();
+      rightBtn.style.visibility = 'visible'; rightBtn.innerHTML = SVG.plus; rightBtn.onclick = () => openCustomCharSheet();
     } else {
       rightBtn.style.visibility = 'hidden';
     }
@@ -1045,12 +869,9 @@
     const body = root.querySelector('#sph_body');
     body.innerHTML = '';
 
-    // 1. 消息页
     if (activeTab === 'msg') {
       body.innerHTML = `
-        <div class="sph-search-wrap">
-          <div class="sph-search-box">${SVG.search}<input id="sph_s_inp" placeholder="搜索聊天或角色" value="${searchKw}"></div>
-        </div>
+        <div class="sph-search-wrap"><div class="sph-search-box">${SVG.search}<input id="sph_s_inp" placeholder="搜索聊天或角色" value="${searchKw}"></div></div>
         <div class="sph-quick-row">
           <div id="sph_act_imp" class="sph-quick-btn">${SVG.imp}<span>导入角色卡</span></div>
           <div id="sph_act_new" class="sph-quick-btn">${SVG.plus}<span>自定义 AI</span></div>
@@ -1068,23 +889,14 @@
         const sorted = [...chars]
           .filter(c => !searchKw || c.name.toLowerCase().includes(searchKw) || (c.lastMsg || '').toLowerCase().includes(searchKw))
           .sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0));
-        if (!sorted.length) {
-          box.innerHTML = '<div style="text-align:center;color:#8E8E93;font-size:12.5px;padding:64px 20px;">暂无会话，点上方导入角色卡或自定义 AI，点右上角设置配置 API 与感知</div>';
-          return;
-        }
+        if (!sorted.length) { box.innerHTML = '<div style="text-align:center;color:#8E8E93;font-size:12.5px;padding:64px 20px;">暂无会话，点上方导入角色卡或自定义 AI</div>'; return; }
         sorted.forEach(c => {
           const row = doc.createElement('div');
           row.className = 'sph-row';
           row.innerHTML = `
-            <div class="sph-av-wrap">
-              <div class="sph-av">${c.avatar ? `<img src="${c.avatar}">` : c.name.slice(0, 1)}</div>
-              <span class="sph-dot"></span>
-            </div>
+            <div class="sph-av-wrap"><div class="sph-av">${c.avatar ? `<img src="${c.avatar}">` : c.name.slice(0, 1)}</div><span class="sph-dot"></span></div>
             <div class="sph-row-mid">
-              <div class="sph-row-top">
-                <span class="sph-name"></span>
-                <span class="sph-time-box"><span style="color:#34C759;display:inline-flex;">${SVG.checks}</span><span>${fmtTime(c.lastTs)}</span></span>
-              </div>
+              <div class="sph-row-top"><span class="sph-name"></span><span class="sph-time-box"><span style="color:#34C759;display:inline-flex;">${SVG.checks}</span><span>${fmtTime(c.lastTs)}</span></span></div>
               <div class="sph-sub"></div>
             </div>
           `;
@@ -1098,7 +910,6 @@
       return;
     }
 
-    // 2. 联系人页
     if (activeTab === 'contact') {
       body.innerHTML = `<div style="padding:12px 16px 4px;font-size:12px;font-weight:700;color:#8E8E93;">全部联系人 (${chars.length})</div><div id="sph_ct_list" class="sph-list"></div>`;
       const box = body.querySelector('#sph_ct_list');
@@ -1106,11 +917,7 @@
       chars.forEach(c => {
         const row = doc.createElement('div');
         row.className = 'sph-row';
-        row.innerHTML = `
-          <div class="sph-av" style="width:44px;height:44px;">${c.avatar ? `<img src="${c.avatar}">` : c.name.slice(0, 1)}</div>
-          <div class="sph-row-mid"><div class="sph-name"></div><div class="sph-sub"></div></div>
-          <button class="sph-pill-btn sph-ct-ed" style="flex:none;">人设</button>
-        `;
+        row.innerHTML = `<div class="sph-av" style="width:44px;height:44px;">${c.avatar ? `<img src="${c.avatar}">` : c.name.slice(0, 1)}</div><div class="sph-row-mid"><div class="sph-name"></div><div class="sph-sub"></div></div><button class="sph-pill-btn sph-ct-ed" style="flex:none;">人设</button>`;
         row.querySelector('.sph-name').textContent = c.name;
         row.querySelector('.sph-sub').textContent = (c.persona || '暂无设定').slice(0, 28);
         row.querySelector('.sph-ct-ed').onclick = e => { e.stopPropagation(); openCustomCharSheet(c); };
@@ -1120,7 +927,6 @@
       return;
     }
 
-    // 3. 世界书页
     if (activeTab === 'wb') {
       body.innerHTML = `
         <div class="sph-quick-row" style="padding-top:12px;">
@@ -1161,7 +967,7 @@
       };
 
       const box = body.querySelector('#sph_wb_list');
-      if (!worldbooks.length) { box.innerHTML = '<div style="text-align:center;color:#8E8E93;font-size:12.5px;padding:56px 20px;">暂无世界书词条，可手动新建或导入 .json 世界书</div>'; return; }
+      if (!worldbooks.length) { box.innerHTML = '<div style="text-align:center;color:#8E8E93;font-size:12.5px;padding:56px 20px;">暂无世界书词条</div>'; return; }
       worldbooks.forEach(w => {
         const card = doc.createElement('div');
         card.className = 'sph-wb-card';
@@ -1187,7 +993,6 @@
       return;
     }
 
-    // 4. 底部设置 Tab 直接展示快捷卡片 + 打开完整设置页
     if (activeTab === 'set') {
       body.innerHTML = `
         <div style="padding:14px;display:flex;flex-direction:column;gap:12px;">
@@ -1198,7 +1003,7 @@
               <div style="font-size:12px;color:#8E8E93;margin-top:2px;">模型：${cfg.apiModel || '未配置'} · 时间感知${cfg.timeAware ? '开' : '关'} · 头像感知${cfg.avatarAware ? '开' : '关'}</div>
             </div>
           </div>
-          <button id="sph_go_full_set" class="sph-pill-btn blue" style="width:100%;justify-content:center;padding:12px 0;font-size:13.5px;">进入完整设置（API / 感知 / 壁纸 / 头像）</button>
+          <button id="sph_go_full_set" class="sph-pill-btn blue" style="width:100%;justify-content:center;padding:12px 0;font-size:13.5px;">进入完整设置（API / 感知 / 资料）</button>
         </div>
       `;
       body.querySelector('#sph_go_full_set').onclick = openSettingsPage;
@@ -1237,7 +1042,6 @@
     renderMain();
   }
 
-  // 自动挂载到主页「App」网格
   win.setInterval(() => {
     const appGrid = doc.querySelector('.sfr-app-grid');
     if (appGrid && !doc.getElementById('sfr_open_app_phone')) {
